@@ -1,0 +1,37 @@
+<a href="#top" class="back-to-top" aria-label="Back to top">
+  <svg
+    width="22"
+    height="22"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.7"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M12 19V5m-6 6 6-6 6 6" />
+  </svg>
+</a>
+
+<script>
+  const link = document.querySelector<HTMLAnchorElement>('.back-to-top')
+  const firstSection =
+    document.querySelector('#about') ??
+    document.querySelector('main > :first-child')
+  if (link && firstSection) {
+    link.dataset.visible = 'false'
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry) return
+      link.dataset.visible = String(
+        !entry.isIntersecting && entry.boundingClientRect.top < 0,
+      )
+    })
+    observer.observe(firstSection)
+    link.addEventListener('click', () => {
+      document
+        .querySelector<HTMLElement>('#main')
+        ?.focus({ preventScroll: true })
+    })
+  }
+</script>

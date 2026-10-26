@@ -6,9 +6,15 @@ export function Timeline() {
       <ol className="grid gap-8 md:grid-cols-3 md:gap-12">
         {milestones.map((item, index) => (
           <li
+            data-reveal-item
             key={item.id}
-            className="flex flex-col gap-6 border-t border-ink/20 pt-6"
+            className="relative flex flex-col gap-6 pt-6"
           >
+            <span
+              data-connection-line
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-px origin-left bg-brand/40"
+            />
             <span className="flex size-11 items-center justify-center rounded-full border border-ink/20 text-sm text-brand">
               {index + 1}
             </span>
