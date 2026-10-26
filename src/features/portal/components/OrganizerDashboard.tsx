@@ -1,0 +1,259 @@
+import { useEffect, useState, type SubmitEvent } from 'react'
+import type { PortalClient } from '../client'
+import type { PortalSettings, Submission } from '../types'
+import { listSubmissions, portalError, updateSettings } from '../api'
+import { formatDeadline, isHttpsUrl } from '../validation'
+import { DeckDownload } from './DeckDownload'
+import { inputStyle, Notice, PortalButton } from './PortalUI'
+
+export function OrganizerDashboard({
+  client,
+  initialSettings,
+}: {
+  client: PortalClient
+  initialSettings: PortalSettings
+}) {
+  const [settings, setSettings] = useState(initialSettings)
+  const [deadline, setDeadline] = useState(() =>
+    initialSettings.deadline
+      ? new Date(Date.parse(initialSettings.deadline) + 8 * 60 * 60 * 1000)
+          .toISOString()
+          .slice(0, 16)
+      : '',
+  )
+  const [open, setOpen] = useState(initialSettings.submissions_open)
+  const [page, setPage] = useState(0)
+  const [status, setStatus] = useState('submitted')
+  const [reload, setReload] = useState(0)
+  const [entries, setEntries] = useState<Submission[]>([])
+  const [total, setTotal] = useState(0)
+  const [selected, setSelected] = useState<Submission | null>(null)
+  const [pending, setPending] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    let active = true
+    setPending(true)
+    setError('')
+    setSelected(null)
+    void listSubmissions(client, page, status)
+      .then((result) => {
+        if (active) {
+          setEntries(result.entries)
+          setTotal(result.total)
+        }
+      })
+      .catch((error) => {
+        if (active) setError(portalError(error))
+      })
+      .finally(() => {
+        if (active) setPending(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [client, page, status, reload])
+
+  async function saveSettings(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const value = deadline
+        ? new Date(`${deadline}:00+08:00`).toISOString()
+        : null
+      const updated = await updateSettings(client, {
+        id: true,
+        submissions_open: open,
+        deadline: value,
+      })
+      setSettings(updated)
+      setNotice('Submission window updated.')
+    } catch (error) {
+      setError(portalError(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <form
+        onSubmit={saveSettings}
+        className="rounded-xl border border-ink/15 bg-white p-6"
+      >
+        <h2 className="text-2xl font-semibold">Submission window</h2>
+        <p className="mt-2 text-sm text-ink/70">
+          Current deadline: {formatDeadline(settings.deadline)}. Changes are
+          enforced by the database for every team.
+        </p>
+        <div className="mt-5 flex flex-wrap items-end gap-5">
+          <label className="text-sm font-medium" htmlFor="deadline">
+            Deadline (Malaysia time)
+            <input
+              id="deadline"
+              type="datetime-local"
+              value={deadline}
+              onChange={(e) => setDeadline(e.target.value)}
+              className={inputStyle}
+              disabled={saving}
+            />
+          </label>
+          <label className="flex min-h-12 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={open}
+              onChange={(e) => setOpen(e.target.checked)}
+              disabled={saving}
+              className="size-5 accent-brand"
+            />
+            Accept submissions
+          </label>
+          <PortalButton type="submit" disabled={saving}>
+            {saving ? 'Saving…' : 'Save submission window'}
+          </PortalButton>
+        </div>
+      </form>
+      {error && <Notice error>{error}</Notice>}
+      {notice && <Notice>{notice}</Notice>}
+      <section aria-labelledby="review-title">
+        <div className="flex flex-wrap items-center justify-between gap-5">
+          <h2 id="review-title" className="text-2xl font-semibold">
+            Review entries
+          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-sm" htmlFor="status-filter">
+              Show
+              <select
+                id="status-filter"
+                value={status}
+                onChange={(e) => {
+                  setStatus(e.target.value)
+                  setPage(0)
+                }}
+                className={`${inputStyle} ml-3 inline-block w-auto`}
+              >
+                <option value="submitted">Submitted</option>
+                <option value="draft">Drafts</option>
+                <option value="all">All entries</option>
+              </select>
+            </label>
+            <PortalButton
+              type="button"
+              variant="secondary"
+              disabled={pending}
+              onClick={() => setReload((value) => value + 1)}
+            >
+              Refresh
+            </PortalButton>
+          </div>
+        </div>
+        <p className="my-5 text-sm text-ink/65">
+          {total} matching entries · 25 per page
+        </p>
+        {pending ? (
+          <Notice>Loading entries…</Notice>
+        ) : entries.length === 0 ? (
+          <Notice>No entries match this filter yet.</Notice>
+        ) : (
+          <ul className="divide-y divide-ink/15 border-y border-ink/15">
+            {entries.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-center justify-between gap-4 py-5"
+              >
+                <div className="min-w-0">
+                  <p className="break-words font-semibold">
+                    {entry.team_name || 'Untitled team'}
+                  </p>
+                  <p className="mt-1 break-words text-sm text-ink/70">
+                    {entry.project_title || 'Untitled project'} · {entry.status}
+                  </p>
+                </div>
+                <PortalButton
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setSelected(entry)}
+                >
+                  View entry
+                </PortalButton>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-6 flex flex-wrap items-center gap-4">
+          <PortalButton
+            type="button"
+            variant="secondary"
+            disabled={pending || page === 0}
+            onClick={() => setPage((value) => value - 1)}
+          >
+            Previous
+          </PortalButton>
+          <span className="text-sm">Page {page + 1}</span>
+          <PortalButton
+            type="button"
+            variant="secondary"
+            disabled={pending || (page + 1) * 25 >= total}
+            onClick={() => setPage((value) => value + 1)}
+          >
+            Next
+          </PortalButton>
+        </div>
+      </section>
+      {selected && (
+        <section
+          aria-labelledby="entry-review-title"
+          className="space-y-5 rounded-2xl border border-brand/25 bg-panel-blue p-6 md:p-8"
+        >
+          <h2
+            id="entry-review-title"
+            className="break-words text-2xl font-semibold"
+          >
+            {selected.project_title || 'Untitled project'}
+          </h2>
+          <p>
+            {selected.team_name} · {selected.status}
+          </p>
+          <p className="break-words whitespace-pre-wrap leading-relaxed">
+            {selected.summary || 'No summary yet.'}
+          </p>
+          <div className="flex flex-wrap gap-6">
+            {isHttpsUrl(selected.repository_url) && (
+              <a
+                href={selected.repository_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand underline"
+              >
+                Open repository
+              </a>
+            )}
+            {isHttpsUrl(selected.demo_url) && (
+              <a
+                href={selected.demo_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand underline"
+              >
+                Open demo
+              </a>
+            )}
+          </div>
+          {selected.deck_path && (
+            <DeckDownload client={client} path={selected.deck_path} />
+          )}
+          <p className="text-sm text-ink/70">
+            Last saved: {formatDeadline(selected.updated_at)}
+          </p>
+          <p className="break-all text-xs text-ink/60">
+            Entry reference: {selected.id}
+          </p>
+        </section>
+      )}
+    </div>
+  )
+}
