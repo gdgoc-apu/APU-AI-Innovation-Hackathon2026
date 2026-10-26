@@ -13,7 +13,11 @@ export function Section({ id, title, children }: SectionProps) {
       aria-labelledby={`${id}-title`}
       className={`${container} scroll-mt-24 py-16 md:py-24`}
     >
-      <h2 id={`${id}-title`} className={`${heading} mb-12 max-w-3xl`}>
+      <h2
+        data-reveal-heading
+        id={`${id}-title`}
+        className={`${heading} mb-12 max-w-3xl`}
+      >
         {title}
       </h2>
       {children}
