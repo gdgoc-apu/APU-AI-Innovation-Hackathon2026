@@ -17,17 +17,10 @@ import { container, heading } from '../components/ui/styles'
       Find the schedule, participation requirements, and answers to common
       questions in one place.
     </p>
-    <dl class="mt-10 grid gap-6 rounded-2xl bg-panel-blue p-7 sm:grid-cols-2">
-      <div>
-        <dt class="text-sm text-ink/65">When</dt>
-        <dd class="mt-2 font-medium">{event.date}</dd>
-      </div>
-      <div>
-        <dt class="text-sm text-ink/65">Where</dt>
-        <dd class="mt-2 font-medium">{event.venue}</dd>
-      </div>
-    </dl>
-    <section aria-labelledby="participation-title" class="mt-16">
+  </div>
+  <Timeline hideTitle />
+  <div class={`${container} pb-14 md:pb-20`}>
+    <section aria-labelledby="participation-title">
       <h2
         id="participation-title"
         class="text-3xl font-semibold tracking-tight"
@@ -48,6 +41,5 @@ import { container, heading } from '../components/ui/styles'
       </dl>
     </section>
   </div>
-  <Timeline />
   <FAQ />
 </SiteLayout>

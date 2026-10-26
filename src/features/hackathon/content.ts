@@ -11,10 +11,25 @@ export interface Track {
   description: string
   accent: Accent
 }
+export type MilestoneCategory =
+  'Registration' | 'Workshop' | 'Deadline' | 'Judging' | 'Results'
 export interface Milestone {
   id: string
+  date: string
+  /** ISO start date (MYT); `end` marks the last day of a multi-day milestone. */
+  dateTime: string
+  end?: string
+  time?: string
   title: string
   description: string
+  category: MilestoneCategory
+}
+export interface TimelinePhase {
+  id: string
+  label: string
+  start: string
+  end: string
+  color: 'blue' | 'yellow' | 'green'
 }
 export interface FAQItem {
   id: string
@@ -39,7 +54,7 @@ interface EventDetails {
 export const event: Readonly<EventDetails> = {
   name: 'APU AI Innovation Hackathon 2026',
   organizer: 'GDGOC APU',
-  date: 'Dates to be announced',
+  date: '26 Oct – 15 Nov 2026',
   venue: 'Asia Pacific University, Kuala Lumpur',
   registration: {
     status: 'open',
@@ -72,19 +87,78 @@ export const tracks: readonly Track[] = [
 ]
 export const milestones: readonly Milestone[] = [
   {
-    id: 'register',
-    title: 'Find your crew',
-    description: 'Registration details coming soon',
+    id: 'promotion',
+    date: '26 Oct',
+    dateTime: '2026-10-26',
+    title: 'Registration open',
+    description: 'Sign up your team through the official registration form.',
+    category: 'Registration',
+  },
+  {
+    id: 'briefing',
+    date: '3 Nov',
+    dateTime: '2026-11-03',
+    title: 'Problem statement briefing & Gemini training',
+    description: 'Hear the problem statements and learn to build with Gemini.',
+    category: 'Workshop',
+  },
+  {
+    id: 'registration-closes',
+    date: '8 Nov',
+    dateTime: '2026-11-08',
+    title: 'Registration closes',
+    description: 'Last day to register your team for the hackathon.',
+    category: 'Deadline',
+  },
+  {
+    id: 'submission',
+    date: '10 Nov',
+    dateTime: '2026-11-10T23:59+08:00',
+    time: '11:59 PM (MYT)',
+    title: 'Prototype submission deadline',
+    description: "Submit your team's working prototype for assessment.",
+    category: 'Deadline',
+  },
+  {
+    id: 'assessment',
+    date: '11–14 Nov',
+    dateTime: '2026-11-11',
+    end: '2026-11-14',
+    title: 'Submission assessment',
+    description: 'Every submitted prototype is reviewed and scored.',
+    category: 'Judging',
+  },
+  {
+    id: 'announcement',
+    date: '15 Nov',
+    dateTime: '2026-11-15',
+    title: 'Top 5 announcement',
+    description: 'The five strongest teams are announced.',
+    category: 'Results',
+  },
+]
+// Spans drawn on the timeline's phase strip, derived from the milestones above.
+export const timelinePhases: readonly TimelinePhase[] = [
+  {
+    id: 'registration',
+    label: 'Registration',
+    start: '2026-10-26',
+    end: '2026-11-08',
+    color: 'blue',
   },
   {
     id: 'build',
-    title: 'Build & experiment',
-    description: 'Event schedule coming soon',
+    label: 'Briefing & build',
+    start: '2026-11-03',
+    end: '2026-11-10',
+    color: 'yellow',
   },
   {
-    id: 'pitch',
-    title: 'Pitch the future',
-    description: 'Final showcase details coming soon',
+    id: 'judging',
+    label: 'Judging & results',
+    start: '2026-11-11',
+    end: '2026-11-15',
+    color: 'green',
   },
 ]
 export const prizes = [
