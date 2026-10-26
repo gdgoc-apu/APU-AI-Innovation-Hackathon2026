@@ -1,3 +1,5 @@
+import { BrandMark } from './BrandMark'
+
 interface BrandLogoProps {
   compact?: boolean
 }
@@ -7,39 +9,7 @@ interface BrandLogoProps {
 export function BrandLogo({ compact = false }: BrandLogoProps) {
   return (
     <span className="inline-flex items-center gap-3">
-      <svg
-        viewBox="0 0 64 40"
-        width="48"
-        height="30"
-        fill="none"
-        aria-hidden="true"
-        className="shrink-0"
-      >
-        <path
-          d="M25 8 8 20"
-          stroke="#EA4335"
-          strokeWidth="10"
-          strokeLinecap="round"
-        />
-        <path
-          d="m8 20 17 12"
-          stroke="#4285F4"
-          strokeWidth="10"
-          strokeLinecap="round"
-        />
-        <path
-          d="m39 8 17 12"
-          stroke="#34A853"
-          strokeWidth="10"
-          strokeLinecap="round"
-        />
-        <path
-          d="M56 20 39 32"
-          stroke="#FBBC04"
-          strokeWidth="10"
-          strokeLinecap="round"
-        />
-      </svg>
+      <BrandMark />
       <span className="flex flex-col text-left">
         <span className="text-lg leading-tight font-semibold tracking-[-0.025em] text-ink">
           GDG<span className="font-normal"> on Campus</span>

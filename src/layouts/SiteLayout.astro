@@ -4,6 +4,8 @@ import { event } from '../features/hackathon/content'
 import { Header } from '../components/layout/Header'
 import { Footer } from '../components/layout/Footer'
 import { navigation } from '../app/navigation'
+import SplashScreen from '../components/brand/SplashScreen.astro'
+import BackToTop from '../components/layout/BackToTop.astro'
 
 interface Props {
   title?: string
@@ -20,7 +22,26 @@ const {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#fffef8" />
+    <meta name="theme-color" content="#ffffff" />
+    <script is:inline>
+      // Decide before first paint; release the page even if the motion bundle fails.
+      try {
+        if (
+          !sessionStorage.getItem('apu-intro-seen') &&
+          !location.hash &&
+          !matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+          document.documentElement.dataset.splashPending = ''
+          window.setTimeout(() => {
+            delete document.documentElement.dataset.splashPending
+            document.querySelector('#top')?.removeAttribute('inert')
+            window.dispatchEvent(new Event('apu:intro-release'))
+          }, 3500)
+        }
+      } catch {
+        /* Storage restrictions should never prevent entry. */
+      }
+    </script>
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -33,6 +54,7 @@ const {
     <title>{title}</title>
   </head>
   <body>
+    <SplashScreen />
     <div
       id="top"
       class="min-h-svh bg-canvas font-sans text-ink selection:bg-leaf selection:text-canvas"
@@ -48,6 +70,11 @@ const {
         <slot />
       </main>
       <Footer eventName={event.name} organizer={event.organizer} />
+      <BackToTop />
     </div>
+    <script>
+      import { initMotion } from '../app/motion'
+      initMotion()
+    </script>
   </body>
 </html>

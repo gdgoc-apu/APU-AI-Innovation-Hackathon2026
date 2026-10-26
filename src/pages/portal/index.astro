@@ -1,0 +1,25 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro'
+import { SubmissionPortal } from '../../features/portal/SubmissionPortal'
+import { container, heading } from '../../components/ui/styles'
+---
+
+<SiteLayout title="Submission portal | APU AI Innovation Hackathon 2026">
+  <div class={`${container} py-12 md:py-20`}>
+    <a href="/" class="text-sm text-brand underline">
+      Back to the hackathon
+    </a>
+    <h1 class={`${heading} mt-8`}>Your idea. Your team. Your entry.</h1>
+    <p class="mt-5 mb-10 max-w-2xl text-lg leading-relaxed text-ink/70">
+      Save your project as a draft, upload your pitch deck, and submit when your
+      team is ready. Each captain manages one entry.
+    </p>
+    <SubmissionPortal client:load />
+    <noscript>
+      <p class="mt-6 rounded-xl border border-ink/20 p-5">
+        Please enable JavaScript to sign in and manage your submission. The
+        public event pages remain available without it.
+      </p>
+    </noscript>
+  </div>
+</SiteLayout>

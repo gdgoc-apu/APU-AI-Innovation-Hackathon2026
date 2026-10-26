@@ -22,13 +22,6 @@ export const communityGroups: readonly DirectoryGroup[] = [
     entries: [],
   },
   {
-    id: 'mentors',
-    title: 'Mentors',
-    emptyMessage:
-      'Confirmed mentors and their areas of expertise will be listed here.',
-    entries: [],
-  },
-  {
     id: 'judges',
     title: 'Judges',
     emptyMessage: 'The judging panel will be announced before the event.',

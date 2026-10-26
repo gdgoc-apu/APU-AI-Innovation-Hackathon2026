@@ -8,7 +8,10 @@ export function FinalCTA() {
       aria-labelledby="register-title"
       className={`${container} scroll-mt-28 pb-20 pt-8 md:pb-28`}
     >
-      <div className="relative isolate overflow-hidden rounded-2xl bg-[#edf2ff] px-7 py-12 md:px-14 md:py-16">
+      <div
+        data-reveal-item
+        className="relative isolate overflow-hidden rounded-2xl bg-[#edf2ff] px-7 py-12 md:px-14 md:py-16"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-16 -bottom-24 -z-10 size-80 rounded-full border-[40px] border-[#d7ddff] sm:size-96"

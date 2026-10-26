@@ -14,6 +14,7 @@ npm run dev
 ```sh
 npm run format
 npm run check
+npm run test
 npm run build
 ```
 
@@ -47,7 +48,7 @@ The SVG favicon is the master asset in `public/favicon.svg`. PNG, ICO, and Apple
 
 ## Event updates
 
-Edit `src/features/hackathon/content.ts` to update the date, venue, tracks, timeline, FAQs, and registration state. Dates and eligibility are unconfirmed. Replace these with approved event details before publishing. Prize information lives in the Prizes section until confirmed.
+Edit `src/features/hackathon/content.ts` to update the date, venue, tracks, timeline, FAQs, prizes, and registration state. The RM6,000 prize pool is calculated from the five award amounts in that file. Dates and eligibility are unconfirmed. Replace these with approved event details before publishing.
 
 To enable registration, replace `event.registration` with:
 
@@ -67,8 +68,10 @@ Upcoming and closed states require a message instead of a URL. The interface dis
 - Header receives navigation items from the application. Menu and section-tracking state stay local to Header, with observer and listener cleanup.
 - Use native links and disclosure elements before adding JavaScript or a UI library.
 - Extract a component when it has a distinct responsibility or repeated use. Keep single-use markup inline rather than creating generic configuration renderers.
-- No global state, router, or animation dependency is needed for this single page.
+- GSAP and ScrollTrigger provide the shared motion layer in `src/app/motion.ts` without hydrating the static sections. The entrance plays once per browser-tab visit using session storage; hash links and reduced-motion preferences bypass it. Skip intro, Escape, and a 3.5-second fallback keep entry immediate when needed. Supporting motion covers challenge cards, timeline connections, the mobile menu, and FAQ answers.
 
 Use npm to manage dependencies. Commit `package-lock.json` after dependency changes made with `npm install`; use `npm ci` for reproducible setup.
 
-No database or registration backend is included. Deploy the generated `dist/` folder to a static host after `npm run build` succeeds.
+The submission portal uses Supabase Auth, PostgreSQL, and private Storage. See [submission portal setup and hosting](docs/submission-portal.md) before enabling it. Add your public project configuration from `.env.example`, apply the reviewed schema to a fresh Supabase project, configure custom SMTP, and provision organiser accounts. No secret/service-role key belongs in this frontend.
+
+Portal source lives in `src/features/portal/`; routes are `/portal/` and `/portal/review/`. Supabase configuration is required for live authentication and saved submissions. Deploy the generated `dist/` folder after checks and build pass.

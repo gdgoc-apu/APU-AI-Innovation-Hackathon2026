@@ -1,16 +1,180 @@
 import { Section } from '../../../components/ui/Section'
+import { prizePool, prizes } from '../content'
+
+const podium = [
+  {
+    ...prizes[0],
+    rank: 1,
+    position: 'first',
+    fill: '#dfd3f4',
+    light: '#f5f0fd',
+    ink: '#63399c',
+  },
+  {
+    ...prizes[1],
+    rank: 2,
+    position: 'second',
+    fill: '#cfdefa',
+    light: '#f0f5ff',
+    ink: '#274a9d',
+  },
+  {
+    ...prizes[2],
+    rank: 3,
+    position: 'third',
+    fill: '#f3cee2',
+    light: '#fff0f8',
+    ink: '#8d2c65',
+  },
+] as const
+
+type PodiumAward = (typeof podium)[number]
+
+function PrizeTrophy({ award }: { award: PodiumAward }) {
+  return (
+    <svg
+      className="prize-trophy"
+      viewBox="0 0 200 220"
+      fill="none"
+      color={award.ink}
+      aria-hidden="true"
+    >
+      {award.rank === 1 && (
+        <g strokeWidth="1">
+          <ellipse
+            cx="100"
+            cy="96"
+            rx="96"
+            ry="48"
+            transform="rotate(-29 100 96)"
+            stroke="#baa1de"
+          />
+          <circle cx="18" cy="138" r="5" fill="#a888d3" stroke="none" />
+          <circle cx="176" cy="50" r="5" fill="#d9a8cf" stroke="none" />
+        </g>
+      )}
+      <ellipse cx="100" cy="207" rx="64" ry="9" fill={award.light} />
+      <g
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path
+          d="M57 45H29v23c0 27 15 42 43 47m71-70h28v23c0 27-15 42-43 47"
+          fill={award.light}
+        />
+        <path d="M92 134h16v35l19 16H73l19-16Z" fill={award.fill} />
+        <path
+          d="M54 29h92v47c0 37-18 61-46 61S54 113 54 76V29Z"
+          fill={award.fill}
+        />
+        <path
+          d="M65 40h70v35c0 29-13 48-35 48S65 104 65 75V40Z"
+          fill={award.light}
+          stroke="none"
+        />
+        <path d="M67 185h66l9 14H58Z" fill={award.fill} />
+        <path d="M48 29h104" />
+      </g>
+      <text
+        x="100"
+        y="94"
+        textAnchor="middle"
+        fill="currentColor"
+        fontFamily="inherit"
+        fontWeight="600"
+        fontSize="43"
+      >
+        {award.rank}
+      </text>
+    </svg>
+  )
+}
+
 export function Prizes() {
   return (
-    <Section id="prizes" title="Big ideas deserve a stage.">
-      <div className="flex flex-wrap items-center justify-between gap-8 rounded-2xl bg-[#f3f5ed] p-8 md:p-12">
-        <p className="font-display max-w-sm text-3xl leading-tight font-semibold tracking-tight text-leaf">
-          Prizes to be announced
+    <Section id="prizes" title="Prize pool.">
+      <div data-reveal-item className="prize-total">
+        <p className="font-display text-[clamp(3.5rem,7.5vw,6rem)] leading-none font-semibold tracking-[-0.035em] text-[#274a9d] tabular-nums">
+          RM{prizePool.toLocaleString('en-MY')}
         </p>
-        <p className="mt-4 max-w-xl leading-relaxed text-ink/65">
-          The confirmed prize pool and judging criteria will be shared before
-          registration opens.
-        </p>
+        <p className="mt-4 text-lg text-ink/70 sm:text-xl">in cash prizes</p>
       </div>
+      <ol className="prize-podium" aria-label="Top three cash prizes">
+        {podium.map((award) => (
+          <li
+            data-reveal-item
+            key={award.place}
+            className={`prize-podium__entry prize-podium__entry--${award.position}`}
+          >
+            <PrizeTrophy award={award} />
+            <h3 className="prize-podium__place" style={{ color: award.ink }}>
+              {award.place}
+            </h3>
+            <p
+              className="prize-podium__amount font-display"
+              style={{ color: award.ink }}
+            >
+              RM{award.amount.toLocaleString('en-MY')}
+            </p>
+          </li>
+        ))}
+      </ol>
+      <ol
+        start={4}
+        className="prize-honours"
+        aria-label="Fourth and fifth place cash prizes"
+      >
+        {prizes.slice(3).map((award, index) => (
+          <li
+            data-reveal-item
+            key={award.place}
+            className="flex items-center gap-3 sm:gap-5"
+          >
+            <svg
+              className={index === 0 ? 'text-[#274a9d]' : 'text-[#8d2c65]'}
+              width="40"
+              height="48"
+              viewBox="0 0 40 48"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="m14 22-8-17h10l4 10 4-10h10l-8 17"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinejoin="round"
+              />
+              <circle
+                cx="20"
+                cy="31"
+                r="14"
+                fill={index === 0 ? '#edf3ff' : '#fff0f7'}
+                stroke="currentColor"
+                strokeWidth="1.3"
+              />
+              <text
+                x="20"
+                y="36"
+                textAnchor="middle"
+                fill="currentColor"
+                fontSize="14"
+                fontFamily="inherit"
+                fontWeight="600"
+              >
+                {index + 4}
+              </text>
+            </svg>
+            <div>
+              <h3 className="text-sm font-medium text-ink/70">{award.place}</h3>
+              <p className="font-display mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+                RM{award.amount.toLocaleString('en-MY')}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
     </Section>
   )
 }

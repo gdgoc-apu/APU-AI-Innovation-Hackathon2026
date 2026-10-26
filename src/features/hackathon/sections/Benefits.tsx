@@ -6,9 +6,15 @@ export function Benefits() {
       <ul className="grid gap-8 md:grid-cols-3">
         {benefits.map((benefit) => (
           <li
+            data-reveal-item
             key={benefit}
-            className="border-t border-brand/40 pt-6 text-xl leading-relaxed"
+            className="relative pt-6 text-xl leading-relaxed"
           >
+            <span
+              data-connection-line
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-px origin-left bg-brand/40"
+            />
             {benefit}
           </li>
         ))}

@@ -21,7 +21,7 @@ export function ActionLink({
     <a
       {...props}
       href={href}
-      className={`inline-flex min-h-12 items-center justify-center gap-4 rounded-full px-6 py-3 text-sm font-semibold transition-colors motion-reduce:transition-none ${variants[variant]} ${className}`}
+      className={`action-link inline-flex min-h-12 items-center justify-center gap-4 rounded-full px-6 py-3 text-sm font-semibold transition-colors motion-reduce:transition-none ${variants[variant]} ${className}`}
     >
       {children}
       <svg
