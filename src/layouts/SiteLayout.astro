@@ -1,0 +1,53 @@
+---
+import '../app/theme.css'
+import { event } from '../features/hackathon/content'
+import { Header } from '../components/layout/Header'
+import { Footer } from '../components/layout/Footer'
+import { navigation } from '../app/navigation'
+
+interface Props {
+  title?: string
+  description?: string
+}
+const {
+  title = event.name,
+  description = 'APU AI Innovation Hackathon 2026 by GDGOC APU. Explore the challenges, schedule, and participation details.',
+} = Astro.props
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fffef8" />
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <div
+      id="top"
+      class="min-h-svh bg-canvas font-sans text-ink selection:bg-leaf selection:text-canvas"
+    >
+      <a
+        href="#main"
+        class="sr-only z-50 bg-brand p-4 text-canvas focus:fixed focus:top-2 focus:left-2 focus:not-sr-only"
+      >
+        Skip to content
+      </a>
+      <Header items={navigation} currentPath={Astro.url.pathname} client:load />
+      <main id="main" tabindex="-1">
+        <slot />
+      </main>
+      <Footer eventName={event.name} organizer={event.organizer} />
+    </div>
+  </body>
+</html>

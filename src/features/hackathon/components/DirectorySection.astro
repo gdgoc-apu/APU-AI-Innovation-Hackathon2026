@@ -1,0 +1,52 @@
+---
+import type { DirectoryGroup } from '../directory'
+import { heading } from '../../../components/ui/styles'
+
+interface Props {
+  group: DirectoryGroup
+}
+const { group } = Astro.props
+---
+
+<section
+  id={group.id}
+  aria-labelledby={`${group.id}-title`}
+  class="scroll-mt-28 border-t border-ink/15 py-12 md:py-16"
+>
+  <h2 id={`${group.id}-title`} class={heading}>
+    {group.title}
+  </h2>
+  {group.entries.length === 0 ? (
+    <p class="mt-6 max-w-2xl text-ink/70">{group.emptyMessage}</p>
+  ) : (
+    <ul class="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      {group.entries.map((entry) => (
+        <li>
+          {entry.image && (
+            <img
+              src={entry.image}
+              alt=""
+              width="320"
+              height="320"
+              loading="lazy"
+              class="mb-5 aspect-square w-full rounded-xl object-cover"
+            />
+          )}
+          <h3 class="text-xl font-semibold">
+            {entry.url ? (
+              <a
+                href={entry.url}
+                class="underline decoration-brand/40 hover:text-brand"
+              >
+                {entry.name}
+              </a>
+            ) : (
+              entry.name
+            )}
+          </h3>
+          <p class="mt-2 leading-relaxed text-ink/70">{entry.description}</p>
+        </li>
+      ))}
+    </ul>
+  )}
+</section>

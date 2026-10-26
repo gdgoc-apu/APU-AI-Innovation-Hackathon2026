@@ -1,0 +1,53 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro'
+import { event } from '../features/hackathon/content'
+import { participationDetails } from '../features/hackathon/directory'
+import { Timeline } from '../features/hackathon/sections/Timeline'
+import { FAQ } from '../features/hackathon/sections/FAQ'
+import { container, heading } from '../components/ui/styles'
+---
+
+<SiteLayout title={`Event details | ${event.name}`}>
+  <div class={`${container} py-14 md:py-20`}>
+    <a href="/" class="text-sm text-brand underline">
+      Back to home
+    </a>
+    <h1 class={`${heading} mt-8`}>Everything you need to know.</h1>
+    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-ink/70">
+      Find the schedule, participation requirements, and answers to common
+      questions in one place.
+    </p>
+    <dl class="mt-10 grid gap-6 rounded-2xl bg-panel-blue p-7 sm:grid-cols-2">
+      <div>
+        <dt class="text-sm text-ink/65">When</dt>
+        <dd class="mt-2 font-medium">{event.date}</dd>
+      </div>
+      <div>
+        <dt class="text-sm text-ink/65">Where</dt>
+        <dd class="mt-2 font-medium">{event.venue}</dd>
+      </div>
+    </dl>
+    <section aria-labelledby="participation-title" class="mt-16">
+      <h2
+        id="participation-title"
+        class="text-3xl font-semibold tracking-tight"
+      >
+        Participation &amp; rules
+      </h2>
+      <p class="mt-4 max-w-2xl text-ink/70">
+        The final rules and guidebook are being prepared. The information below
+        shows what will be confirmed before registration.
+      </p>
+      <dl class="mt-8 divide-y divide-ink/15 border-y border-ink/15">
+        {participationDetails.map((detail) => (
+          <div class="grid gap-3 py-6 md:grid-cols-[1fr_2fr]">
+            <dt class="font-semibold">{detail.title}</dt>
+            <dd class="leading-relaxed text-ink/70">{detail.description}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  </div>
+  <Timeline />
+  <FAQ />
+</SiteLayout>

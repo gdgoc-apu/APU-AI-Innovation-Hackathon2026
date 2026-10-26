@@ -1,0 +1,33 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro'
+import DirectorySection from '../features/hackathon/components/DirectorySection.astro'
+import { communityGroups } from '../features/hackathon/directory'
+import { event } from '../features/hackathon/content'
+import { container, heading } from '../components/ui/styles'
+---
+
+<SiteLayout title={`Community | ${event.name}`}>
+  <div class={`${container} py-14 md:py-20`}>
+    <a href="/" class="text-sm text-brand underline">
+      Back to home
+    </a>
+    <h1 class={`${heading} mt-8`}>Built around a community.</h1>
+    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-ink/70">
+      Meet the people and organisations supporting APU AI Innovation Hackathon
+      2026. Confirmed announcements will appear here.
+    </p>
+    <nav aria-label="Community sections" class="my-10 flex flex-wrap gap-3">
+      {communityGroups.map((group) => (
+        <a
+          href={`#${group.id}`}
+          class="inline-flex min-h-11 items-center rounded-full border border-ink/20 px-5 text-sm hover:bg-panel-blue"
+        >
+          {group.title}
+        </a>
+      ))}
+    </nav>
+    {communityGroups.map((group) => (
+      <DirectorySection group={group} />
+    ))}
+  </div>
+</SiteLayout>

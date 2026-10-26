@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.astro/
+.npm-cache/
+.env*
+!.env.example
+*.local
