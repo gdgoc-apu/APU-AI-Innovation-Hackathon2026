@@ -6,4 +6,5 @@ export const navigation = [
   { id: 'event', label: 'Event', href: '/event/' },
   { id: 'community', label: 'Community', href: '/community/' },
   { id: 'faq', label: 'FAQ', href: '/#faq' },
+  { id: 'portal', label: 'Submissions', href: '/portal/' },
 ] as const satisfies readonly NavigationItem[]

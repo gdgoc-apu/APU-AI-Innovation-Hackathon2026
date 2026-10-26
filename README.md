@@ -14,6 +14,7 @@ npm run dev
 ```sh
 npm run format
 npm run check
+npm run test
 npm run build
 ```
 
@@ -71,4 +72,6 @@ Upcoming and closed states require a message instead of a URL. The interface dis
 
 Use npm to manage dependencies. Commit `package-lock.json` after dependency changes made with `npm install`; use `npm ci` for reproducible setup.
 
-No database or registration backend is included. Deploy the generated `dist/` folder to a static host after `npm run build` succeeds.
+The submission portal uses Supabase Auth, PostgreSQL, and private Storage. See [submission portal setup and hosting](docs/submission-portal.md) before enabling it. Add your public project configuration from `.env.example`, apply the reviewed schema to a fresh Supabase project, configure custom SMTP, and provision organiser accounts. No secret/service-role key belongs in this frontend.
+
+Portal source lives in `src/features/portal/`; routes are `/portal/` and `/portal/review/`. Supabase configuration is required for live authentication and saved submissions. Deploy the generated `dist/` folder after checks and build pass.
