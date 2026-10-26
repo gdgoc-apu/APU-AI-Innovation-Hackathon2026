@@ -7,7 +7,9 @@ export function portalError(error: unknown): string {
     typeof error === 'object' && error && 'code' in error
       ? error.code
       : undefined
-  if (code === 'PGRST116' || code === '23505')
+  if (code === '23505')
+    return 'You already have a team or entry. Refresh the portal to see your current team.'
+  if (code === 'PGRST116')
     return 'This entry changed in another tab. Reload your saved draft before trying again.'
   if (code === '42501')
     return 'This change was not allowed. Check whether submissions are still open, then refresh.'
@@ -21,9 +23,13 @@ function checkDraft(draft: SubmissionDraft, final = false) {
 }
 
 export async function loadWorkspace(client: PortalClient, userId: string) {
-  const [settings, submission, organizer] = await Promise.all([
+  const [settings, membership, organizer] = await Promise.all([
     client.from('portal_settings').select('*').eq('id', true).single(),
-    client.from('submissions').select('*').eq('owner_id', userId).maybeSingle(),
+    client
+      .from('portal_team_members')
+      .select('*')
+      .eq('user_id', userId)
+      .maybeSingle(),
     client
       .from('portal_organizers')
       .select('user_id')
@@ -31,12 +37,39 @@ export async function loadWorkspace(client: PortalClient, userId: string) {
       .maybeSingle(),
   ])
   if (settings.error) throw settings.error
-  if (submission.error) throw submission.error
+  if (membership.error) throw membership.error
   if (organizer.error) throw organizer.error
+  const teamId = membership.data?.team_id
+  if (!teamId)
+    return {
+      settings: settings.data,
+      submission: null,
+      isOrganizer: !!organizer.data,
+      team: null,
+      members: [],
+    }
+  const [team, members] = await Promise.all([
+    client.from('portal_teams').select('*').eq('id', teamId).single(),
+    client
+      .from('portal_team_members')
+      .select('*')
+      .eq('team_id', teamId)
+      .order('joined_at'),
+  ])
+  if (team.error) throw team.error
+  if (members.error) throw members.error
+  const submission = await client
+    .from('submissions')
+    .select('*')
+    .eq('owner_id', team.data.leader_id)
+    .maybeSingle()
+  if (submission.error) throw submission.error
   return {
     settings: settings.data,
     submission: submission.data,
     isOrganizer: !!organizer.data,
+    team: team.data,
+    members: members.data,
   }
 }
 

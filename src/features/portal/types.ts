@@ -26,6 +26,19 @@ export type PortalSettings = {
   deadline: string | null
 }
 
+export type PortalTeam = {
+  id: string
+  leader_id: string
+  name: string
+  created_at: string
+}
+export type TeamMember = {
+  user_id: string
+  team_id: string
+  display_name: string
+  joined_at: string
+}
+
 type Table<Row, Insert, Update> = {
   Row: Row
   Insert: Insert
@@ -50,9 +63,21 @@ export type Database = {
         Partial<Omit<PortalSettings, 'id'>>
       >
       portal_organizers: Table<{ user_id: string }, { user_id: string }, never>
+      portal_teams: Table<PortalTeam, never, never>
+      portal_team_members: Table<TeamMember, never, never>
     }
     Views: Record<string, never>
     Functions: {
+      portal_create_team: {
+        Args: { team_name: string; member_name: string }
+        Returns: string
+      }
+      portal_rotate_invite: { Args: Record<string, never>; Returns: string }
+      portal_join_team: {
+        Args: { invite_token: string; member_name: string }
+        Returns: string
+      }
+      portal_leave_team: { Args: Record<string, never>; Returns: undefined }
       portal_accepting_submissions: {
         Args: Record<string, never>
         Returns: boolean

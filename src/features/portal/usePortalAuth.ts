@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { getPortalClient, type PortalClient } from './client'
+import { captureInvite } from './teams'
 
 type AuthState =
   | { phase: 'loading' }
@@ -18,6 +19,7 @@ export function usePortalAuth(): AuthState {
     let mounted = true
     let unsubscribe: (() => void) | undefined
     try {
+      captureInvite()
       const client = getPortalClient()
       if (!client) {
         setState({ phase: 'unavailable' })

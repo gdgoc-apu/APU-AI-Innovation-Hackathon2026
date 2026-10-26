@@ -1,5 +1,6 @@
-import { useEffect, useState, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import type { PortalClient } from '../client'
+import { captureInvite } from '../teams'
 import { inputStyle, Notice, PortalButton } from './PortalUI'
 
 export function SignInForm({
@@ -10,19 +11,25 @@ export function SignInForm({
   returnPath: string
 }) {
   const [email, setEmail] = useState('')
+  const [sentTo, setSentTo] = useState('')
   const [pending, setPending] = useState(false)
   const [googlePending, setGooglePending] = useState(false)
   const [error, setError] = useState('')
-  const [sent, setSent] = useState(false)
   const [cooldown, setCooldown] = useState(0)
+  const [invited] = useState(() => !!captureInvite())
+  const messageRef = useRef<HTMLDivElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (cooldown <= 0) return
-    const timeout = window.setTimeout(
+    const timer = window.setTimeout(
       () => setCooldown((value) => value - 1),
       1000,
     )
-    return () => window.clearTimeout(timeout)
+    return () => window.clearTimeout(timer)
   }, [cooldown])
+  useEffect(() => {
+    if (sentTo || error) messageRef.current?.focus()
+  }, [sentTo, error])
 
   async function handleGoogleSignIn() {
     setGooglePending(true)
@@ -38,103 +45,280 @@ export function SignInForm({
     } catch {
       setGooglePending(false)
       setError(
-        'Google sign-in could not start. Please try again or use an email link instead.',
+        'Google sign-in could not start. Try again or use an email link below.',
       )
     }
   }
 
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function sendLink(address: string) {
+    if (pending || googlePending || cooldown > 0) return
     setPending(true)
     setError('')
     try {
-      const result = await client.auth.signInWithOtp({
-        email: email.trim(),
+      const { error } = await client.auth.signInWithOtp({
+        email: address,
         options: {
           emailRedirectTo: new URL(returnPath, window.location.origin).href,
         },
       })
-      if (result.error) throw result.error
-      setSent(true)
+      if (error) throw error
+      setSentTo(address)
       setCooldown(60)
     } catch {
       setError(
-        'We could not send the sign-in link. Please check your email address and try again later. If this continues, contact the organisers.',
+        'We couldn’t send your link. Check the address and try again. If this continues, contact the organisers.',
       )
     } finally {
       setPending(false)
     }
   }
 
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void sendLink(email.trim())
+  }
+
   return (
-    <section
-      aria-labelledby="sign-in-title"
-      className="max-w-xl rounded-2xl border border-ink/15 bg-white p-6 md:p-8"
-    >
-      <h2 id="sign-in-title" className="text-2xl font-semibold tracking-tight">
-        Sign in as your team captain
-      </h2>
-      <p className="mt-3 text-sm leading-relaxed text-ink/70">
-        One captain manages one team entry. Continue with Google or request an
-        email sign-in link. Use the same account throughout the hackathon.
-      </p>
-      <PortalButton
-        type="button"
-        onClick={() => void handleGoogleSignIn()}
-        disabled={googlePending || pending}
-        className="mt-6 w-full"
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16">
+      <section
+        aria-labelledby="sign-in-title"
+        className="rounded-2xl border border-ink/15 bg-white p-6 md:p-8"
       >
-        {googlePending ? 'Connecting to Google…' : 'Continue with Google'}
-      </PortalButton>
-      {error && (
-        <div className="mt-4">
-          <Notice error>{error}</Notice>
-        </div>
-      )}
-      <div className="my-6 flex items-center gap-4 text-sm text-ink/60">
-        <span className="h-px flex-1 bg-ink/15" />
-        <span>or use email</span>
-        <span className="h-px flex-1 bg-ink/15" />
-      </div>
-      <p className="text-sm leading-relaxed text-ink/70">
-        Open the email link in the same browser and device where you request it.
-      </p>
-      <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-        <label className="block text-sm font-medium" htmlFor="captain-email">
-          Captain’s email
-          <input
-            id="captain-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            disabled={pending || googlePending}
-            maxLength={254}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className={inputStyle}
-          />
-        </label>
-        {sent && (
-          <Notice>
-            Check your inbox for a sign-in link. If it doesn’t arrive, check
-            your spam folder.
-          </Notice>
+        {sentTo ? (
+          <div ref={messageRef} tabIndex={-1}>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 48 48"
+              fill="none"
+              className="mb-6 size-12 text-brand"
+            >
+              <rect
+                x="5"
+                y="10"
+                width="38"
+                height="28"
+                rx="6"
+                fill="#edf2ff"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+              <path
+                d="m7 13 17 13 17-13"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+            </svg>
+            <h2
+              id="sign-in-title"
+              className="text-2xl font-semibold tracking-tight"
+            >
+              Check your inbox
+            </h2>
+            <p
+              role="status"
+              className="mt-3 text-sm leading-relaxed text-ink/75"
+            >
+              We sent a sign-in link to{' '}
+              <strong className="break-all text-ink">{sentTo}</strong>.
+            </p>
+            <p className="mt-4 text-sm leading-relaxed text-ink/75">
+              Open it in this browser on this device. You’ll return straight to
+              your workspace; no password needed.
+            </p>
+            <p className="mt-4 text-sm text-ink/70">
+              Can’t find it? Check your spam folder.
+            </p>
+            {error && (
+              <div className="mt-4">
+                <Notice error>{error}</Notice>
+              </div>
+            )}
+            <div className="mt-6 flex flex-wrap gap-3">
+              <PortalButton
+                onClick={() => void sendLink(sentTo)}
+                disabled={pending || cooldown > 0}
+              >
+                {pending
+                  ? 'Sending…'
+                  : cooldown > 0
+                    ? `Resend in ${cooldown}s`
+                    : 'Resend sign-in link'}
+              </PortalButton>
+              <PortalButton
+                variant="secondary"
+                disabled={pending}
+                onClick={() => {
+                  setSentTo('')
+                  setError('')
+                  window.setTimeout(() => emailRef.current?.focus(), 0)
+                }}
+              >
+                Use another email
+              </PortalButton>
+            </div>
+            <button
+              type="button"
+              className="mt-4 min-h-11 text-sm font-medium text-brand underline"
+              onClick={() => {
+                setSentTo('')
+                setError('')
+              }}
+            >
+              Back to sign-in options
+            </button>
+          </div>
+        ) : (
+          <>
+            <h2
+              id="sign-in-title"
+              className="text-2xl font-semibold tracking-tight"
+            >
+              {returnPath.includes('review')
+                ? 'Sign in as an organiser'
+                : 'Welcome to your workspace'}
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-ink/75">
+              Use your own account each time you return. Your team and saved
+              project will be waiting here.
+            </p>
+            {invited && (
+              <div className="mt-5">
+                <Notice>
+                  Your team invite is ready. Sign in first, then confirm joining
+                  your team.
+                </Notice>
+              </div>
+            )}
+            <PortalButton
+              type="button"
+              onClick={() => void handleGoogleSignIn()}
+              disabled={googlePending || pending}
+              className="mt-6 w-full gap-3"
+            >
+              {googlePending ? 'Connecting to Google…' : 'Continue with Google'}
+            </PortalButton>
+            {googlePending && (
+              <p role="status" className="mt-3 text-sm text-ink/70">
+                Taking too long?{' '}
+                <button
+                  type="button"
+                  className="min-h-11 text-brand underline"
+                  onClick={() => setGooglePending(false)}
+                >
+                  Return to sign-in options
+                </button>
+              </p>
+            )}
+            {error && (
+              <div ref={messageRef} tabIndex={-1} className="mt-4">
+                <Notice error>{error}</Notice>
+              </div>
+            )}
+            <div className="my-6 flex items-center gap-4 text-sm text-ink/60">
+              <span className="h-px flex-1 bg-ink/15" />
+              <span>or continue with email</span>
+              <span className="h-px flex-1 bg-ink/15" />
+            </div>
+            <form
+              onSubmit={handleSubmit}
+              className="space-y-5"
+              aria-busy={pending}
+            >
+              <label
+                className="block text-sm font-medium"
+                htmlFor="participant-email"
+              >
+                Your email
+                <input
+                  ref={emailRef}
+                  id="participant-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  disabled={pending || googlePending}
+                  maxLength={254}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  aria-describedby="email-help"
+                  className={inputStyle}
+                />
+              </label>
+              <p
+                id="email-help"
+                className="text-sm leading-relaxed text-ink/70"
+              >
+                We’ll email you a secure sign-in link. Open it in this browser
+                on this device.
+              </p>
+              <PortalButton
+                type="submit"
+                variant="secondary"
+                className="w-full"
+                disabled={pending || googlePending || cooldown > 0}
+              >
+                {pending
+                  ? 'Sending link…'
+                  : cooldown > 0
+                    ? `Try again in ${cooldown}s`
+                    : 'Email me a sign-in link'}
+              </PortalButton>
+            </form>
+          </>
         )}
-        <PortalButton
-          type="submit"
-          variant="secondary"
-          disabled={pending || googlePending || cooldown > 0}
+      </section>
+      <aside aria-labelledby="portal-guide-title" className="py-2 lg:py-6">
+        <h2
+          id="portal-guide-title"
+          className="text-2xl font-semibold tracking-tight"
         >
-          {pending
-            ? 'Sending link…'
-            : cooldown > 0
-              ? `Resend in ${cooldown}s`
-              : sent
-                ? 'Send another link'
-                : 'Send sign-in link'}
-        </PortalButton>
-      </form>
-    </section>
+          One workspace for your team.
+        </h2>
+        <ol className="mt-7 space-y-6">
+          {[
+            [
+              'Create or join',
+              'Leaders create the team. Members join using the invite link their leader shares.',
+            ],
+            [
+              'Build your entry',
+              'Your leader saves project details and uploads the PDF pitch deck. Everyone can view the saved draft.',
+            ],
+            [
+              'Review, then submit',
+              'Check the final entry before locking it. You’ll receive a submission reference here.',
+            ],
+          ].map(([title, description], index) => (
+            <li key={title} className="flex gap-4">
+              <span
+                aria-hidden="true"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-panel-blue/60 text-sm font-semibold text-brand"
+              >
+                {index + 1}
+              </span>
+              <div>
+                <h3 className="font-semibold">{title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink/75">
+                  {description}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-8 border-t border-ink/15 pt-5 text-sm leading-relaxed text-ink/70">
+          This is your project submission workspace. Event registration is
+          handled separately. Your saved entry is visible only to your team and
+          the organisers.
+        </p>
+        <a
+          href="/event/"
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand underline"
+        >
+          View event information
+        </a>
+      </aside>
+    </div>
   )
 }

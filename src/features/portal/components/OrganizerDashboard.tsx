@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import type { PortalClient } from '../client'
 import type { PortalSettings, Submission } from '../types'
 import { listSubmissions, portalError, updateSettings } from '../api'
@@ -32,6 +32,11 @@ export function OrganizerDashboard({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const detailHeading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (selected) detailHeading.current?.focus()
+  }, [selected])
 
   useEffect(() => {
     let active = true
@@ -121,7 +126,11 @@ export function OrganizerDashboard({
       {notice && <Notice>{notice}</Notice>}
       <section aria-labelledby="review-title">
         <div className="flex flex-wrap items-center justify-between gap-5">
-          <h2 id="review-title" className="text-2xl font-semibold">
+          <h2
+            id="review-title"
+            tabIndex={-1}
+            className="text-2xl font-semibold"
+          >
             Review entries
           </h2>
           <div className="flex flex-wrap items-center gap-3">
@@ -177,6 +186,7 @@ export function OrganizerDashboard({
                   type="button"
                   variant="secondary"
                   onClick={() => setSelected(entry)}
+                  aria-label={`View entry for ${entry.team_name || 'untitled team'}`}
                 >
                   View entry
                 </PortalButton>
@@ -210,11 +220,23 @@ export function OrganizerDashboard({
           className="space-y-5 rounded-2xl border border-brand/25 bg-panel-blue p-6 md:p-8"
         >
           <h2
+            ref={detailHeading}
+            tabIndex={-1}
             id="entry-review-title"
             className="break-words text-2xl font-semibold"
           >
             {selected.project_title || 'Untitled project'}
           </h2>
+          <PortalButton
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setSelected(null)
+              document.getElementById('review-title')?.focus()
+            }}
+          >
+            Close entry
+          </PortalButton>
           <p>
             {selected.team_name} · {selected.status}
           </p>

@@ -8,8 +8,14 @@ export function Registration({
 }) {
   if (state.status === 'open') {
     return (
-      <ActionLink href={state.url} variant="soft">
+      <ActionLink
+        href={state.url}
+        variant="soft"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         Register your team
+        <span className="sr-only"> (opens in a new tab)</span>
       </ActionLink>
     )
   }

@@ -8,7 +8,9 @@ import {
   isAccepting,
   trackOptions,
   validateDraft,
+  validateDeck,
 } from '../validation'
+import { SubmissionReceipt } from './SubmissionReceipt'
 import { DeckDownload } from './DeckDownload'
 import { inputStyle, Notice, PortalButton } from './PortalUI'
 
@@ -31,27 +33,49 @@ export function SubmissionForm({
   initialEntry,
   settings,
   onDirtyChange,
+  teamName,
+  onSubmitted,
 }: {
   client: PortalClient
   userId: string
   initialEntry: Submission | null
   settings: PortalSettings
   onDirtyChange: (dirty: boolean) => void
+  teamName: string
+  onSubmitted: (entry: Submission) => void
 }) {
   const [saved, setSaved] = useState(initialEntry)
-  const [draft, setDraft] = useState(() => draftFrom(initialEntry))
+  const [draft, setDraft] = useState(() => ({
+    ...draftFrom(initialEntry),
+    team_name: teamName,
+  }))
   const [file, setFile] = useState<File | null>(null)
   const [phase, setPhase] = useState<
     'saving' | 'uploading' | 'submitting' | null
   >(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [reviewing, setReviewing] = useState(false)
+  const reviewSummary = useRef<HTMLDivElement>(null)
   const [now, setNow] = useState(Date.now())
   const fileInput = useRef<HTMLInputElement>(null)
+  const errorSummary = useRef<HTMLDivElement>(null)
   const unsaved =
-    !!file || JSON.stringify(draft) !== JSON.stringify(draftFrom(saved))
+    !!file ||
+    JSON.stringify(draft) !==
+      JSON.stringify({ ...draftFrom(saved), team_name: teamName })
   const finalized = saved?.status === 'submitted'
   const editable = !finalized && isAccepting(settings, now)
+
+  useEffect(() => {
+    if (error) errorSummary.current?.focus()
+  }, [error])
+  useEffect(() => {
+    if (reviewing) {
+      reviewSummary.current?.focus()
+      reviewSummary.current?.scrollIntoView({ block: 'center' })
+    }
+  }, [reviewing])
 
   useEffect(() => {
     onDirtyChange(unsaved)
@@ -86,15 +110,9 @@ export function SubmissionForm({
       setError(errors.join(' '))
       return
     }
-    if (
-      final &&
-      !window.confirm(
-        'Submit your final entry? Your project details and pitch deck will be locked and cannot be edited.',
-      )
-    )
-      return
     setPhase('saving')
     try {
+      if (file) await validateDeck(file)
       let entry = await saveDraft(client, userId, draft, saved)
       setSaved(entry)
       if (file) {
@@ -109,6 +127,7 @@ export function SubmissionForm({
         entry = await finalizeSubmission(client, entry)
         setSaved(entry)
         setNotice('Your final entry has been submitted successfully.')
+        onSubmitted(entry)
       } else {
         setNotice(
           'Draft saved. You can return and continue editing before the deadline.',
@@ -125,8 +144,52 @@ export function SubmissionForm({
 
   function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (reviewing) return
     void persist(false)
   }
+
+  function reviewEntry() {
+    const errors = validateDraft(draft, true)
+    if (!file && !saved?.deck_path) errors.push('Upload your PDF pitch deck.')
+    setError(errors.join(' '))
+    if (!errors.length) setReviewing(true)
+  }
+
+  if (finalized && saved)
+    return <SubmissionReceipt client={client} entry={saved} />
+
+  const requirements = [
+    {
+      label: 'Team name and project title',
+      href: '#team-name',
+      complete:
+        draft.team_name.trim().length >= 2 &&
+        draft.project_title.trim().length >= 3,
+    },
+    {
+      label: 'Challenge selected',
+      href: '#challenge',
+      complete: trackOptions.some((track) => track.id === draft.track_id),
+    },
+    {
+      label: 'Project summary (50+ characters)',
+      href: '#summary',
+      complete: draft.summary.trim().length >= 50,
+    },
+    {
+      label: 'HTTPS repository link',
+      href: '#repository',
+      complete:
+        !validateDraft({ ...emptyDraft, repository_url: draft.repository_url })
+          .length && !!draft.repository_url,
+    },
+    {
+      label: 'Pitch deck attached',
+      href: '#pitch-deck',
+      complete: !!saved?.deck_path || !!file,
+    },
+  ]
+  const completed = requirements.filter((item) => item.complete).length
 
   return (
     <div className="space-y-6">
@@ -162,27 +225,46 @@ export function SubmissionForm({
           Your entry and PDF are locked.
         </Notice>
       )}
-      {error && <Notice error>{error}</Notice>}
+      {error && (
+        <div ref={errorSummary} tabIndex={-1}>
+          <Notice error>{error}</Notice>
+        </div>
+      )}
       {notice && <Notice>{notice}</Notice>}
       <form
         onSubmit={save}
+        aria-busy={!!phase}
         className="rounded-2xl border border-ink/15 bg-white p-6 md:p-8"
       >
-        <fieldset disabled={!editable || !!phase} className="space-y-6">
+        <fieldset
+          disabled={!editable || !!phase || reviewing}
+          className="space-y-6"
+        >
           <legend className="mb-6 text-2xl font-semibold tracking-tight">
             Project details
           </legend>
+          <p className="text-sm leading-relaxed text-ink/75">
+            You can save an incomplete draft. Complete all required details
+            before submitting your final entry.
+          </p>
           <div className="grid gap-6 sm:grid-cols-2">
             <label className="text-sm font-medium" htmlFor="team-name">
               Team name
               <input
                 id="team-name"
                 value={draft.team_name}
-                onChange={(e) => change('team_name', e.target.value)}
+                readOnly
+                aria-describedby="team-name-help"
                 maxLength={80}
                 autoComplete="organization"
                 className={inputStyle}
               />
+              <span
+                id="team-name-help"
+                className="mt-2 block text-xs font-normal text-ink/70"
+              >
+                Set when your team was created.
+              </span>
             </label>
             <label className="text-sm font-medium" htmlFor="project-title">
               Project title
@@ -281,8 +363,8 @@ export function SubmissionForm({
               id="deck-help"
               className="mt-2 block text-xs font-normal text-ink/65"
             >
-              PDF only, up to 10 MB. The file is private to your captain account
-              and organisers.{' '}
+              PDF only, up to 10 MB. Your team members and organisers can view
+              the saved file.{' '}
               {file
                 ? `Selected: ${file.name}`
                 : saved?.deck_path
@@ -292,6 +374,40 @@ export function SubmissionForm({
           </div>
         </fieldset>
         <div className="mt-8 space-y-5">
+          <section
+            aria-labelledby="readiness-title"
+            className="border-t border-ink/15 pt-6"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 id="readiness-title" className="font-semibold">
+                Before you submit
+              </h3>
+              <span className="text-sm text-ink/70">
+                {completed} of {requirements.length} requirements added
+              </span>
+            </div>
+            <ul className="mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              {requirements.map((item) => (
+                <li key={item.href}>
+                  <a
+                    href={item.href}
+                    className="flex min-h-11 items-center justify-between gap-3 rounded-md text-sm underline decoration-ink/20 hover:text-brand"
+                  >
+                    <span>{item.label}</span>
+                    <span
+                      className={`shrink-0 text-xs font-medium ${item.complete ? 'text-leaf' : 'text-ink/70'}`}
+                    >
+                      {item.complete ? 'Added' : 'Needed'}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs leading-relaxed text-ink/70">
+              Selected files are uploaded when you save or submit. All details
+              and the PDF are validated before final submission.
+            </p>
+          </section>
           {saved?.deck_path && (
             <DeckDownload client={client} path={saved.deck_path} />
           )}
@@ -301,28 +417,95 @@ export function SubmissionForm({
                 Save a draft to keep working. Final submission locks your entry
                 and pitch deck.
               </p>
-              <div className="flex flex-wrap gap-3">
-                <PortalButton
-                  type="submit"
-                  variant="secondary"
-                  disabled={!editable || !!phase}
+              {reviewing ? (
+                <div
+                  ref={reviewSummary}
+                  tabIndex={-1}
+                  className="rounded-xl border border-brand/25 bg-[#edf2ff] p-5"
                 >
-                  {phase === 'saving'
-                    ? 'Saving…'
-                    : phase === 'uploading'
-                      ? 'Uploading PDF…'
-                      : 'Save draft'}
-                </PortalButton>
-                <PortalButton
-                  type="button"
-                  disabled={!editable || !!phase}
-                  onClick={() => void persist(true)}
-                >
-                  {phase === 'submitting'
-                    ? 'Submitting…'
-                    : 'Submit final entry'}
-                </PortalButton>
-              </div>
+                  <h3 className="text-xl font-semibold">Ready to submit?</h3>
+                  <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-ink/70">Project</dt>
+                      <dd className="mt-1 break-words font-semibold">
+                        {draft.project_title}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink/70">Team</dt>
+                      <dd className="mt-1 break-words font-semibold">
+                        {draft.team_name}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink/70">Challenge</dt>
+                      <dd className="mt-1 font-medium">
+                        {
+                          trackOptions.find(
+                            (track) => track.id === draft.track_id,
+                          )?.label
+                        }
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink/70">Pitch deck</dt>
+                      <dd className="mt-1 break-words font-medium">
+                        {file?.name ?? 'Your saved PDF'}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="mt-5 text-sm leading-relaxed">
+                    Submitting locks your project and PDF for the whole team.
+                    Make sure everyone is ready before you confirm.
+                  </p>
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    <PortalButton
+                      type="button"
+                      disabled={!editable || !!phase}
+                      onClick={() => void persist(true)}
+                    >
+                      {phase === 'saving'
+                        ? 'Saving project…'
+                        : phase === 'uploading'
+                          ? 'Uploading PDF…'
+                          : phase === 'submitting'
+                            ? 'Submitting…'
+                            : 'Confirm final submission'}
+                    </PortalButton>
+                    <PortalButton
+                      type="button"
+                      variant="secondary"
+                      disabled={!!phase}
+                      onClick={() => setReviewing(false)}
+                    >
+                      Back to editing
+                    </PortalButton>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-3">
+                  <PortalButton
+                    type="submit"
+                    variant="secondary"
+                    disabled={!editable || !!phase}
+                  >
+                    {phase === 'saving'
+                      ? 'Saving…'
+                      : phase === 'uploading'
+                        ? 'Uploading PDF…'
+                        : 'Save draft'}
+                  </PortalButton>
+                  <PortalButton
+                    type="button"
+                    disabled={!editable || !!phase}
+                    onClick={reviewEntry}
+                  >
+                    {phase === 'submitting'
+                      ? 'Submitting…'
+                      : 'Review final entry'}
+                  </PortalButton>
+                </div>
+              )}
             </>
           )}
           <button

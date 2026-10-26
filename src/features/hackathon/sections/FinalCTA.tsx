@@ -23,10 +23,17 @@ export function FinalCTA() {
           <span className="text-brand">Let’s build it.</span>
         </h2>
         <p className="mt-6 mb-8 max-w-lg leading-relaxed text-ink/75">
-          Your next project starts with a little curiosity. Get ready to build,
-          learn, and create impact with GDGOC APU.
+          Registration is open. Register through our Google Form to take part in
+          the hackathon.
         </p>
         <Registration />
+        <p className="mt-5 text-sm leading-relaxed text-ink/75">
+          Already registered?{' '}
+          <a href="/portal/" className="font-medium text-brand underline">
+            Open your team workspace
+          </a>{' '}
+          to manage your team and project submission.
+        </p>
       </div>
     </section>
   )

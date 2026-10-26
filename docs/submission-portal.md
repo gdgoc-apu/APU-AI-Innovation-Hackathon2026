@@ -8,12 +8,12 @@ For an event with 100–300 registered users, begin with a static host such as C
 
 ## Implemented workflow
 
-- `/portal/`: Google sign-in with email magic-link fallback, one entry per captain account, incomplete drafts, project fields, a private PDF up to 10 MB, a final confirmation, and a locked submission receipt.
+- `/portal/`: individual Google/email accounts, team creation and invite links, a shared roster and saved project, one leader-managed entry per team, private PDF up to 10 MB, and a locked final receipt.
 - `/portal/review/`: the same authentication, organiser-only review, status filtering, pagination, PDF downloads, and a database-controlled submission window/deadline.
 - Final entries cannot be edited or deleted by captains. Organisers can review entries but cannot modify a captain’s project through the frontend.
 - Draft saves use a version check to detect stale tabs. Completed draft saves are retained if a later upload or final-submit step fails.
 - Replacements create immutable PDF object paths; the old unlinked draft file is then removed. Final files cannot be overwritten. Failed or interrupted uploads may leave unlinked objects for an organiser to clean up after the event.
-- Team collaboration/invitations, eligibility verification, judging scores, and automated email receipts are not included. The account email belongs to the captain; team members do not get independent edit access.
+- Everyone uses their own account. Members can read their team's roster, saved project and linked pitch deck. Only the leader can edit, upload, or submit. Eligibility verification, judging scores, and automated email receipts are not included.
 
 ## 1. Create and configure Supabase
 
@@ -22,6 +22,25 @@ Create a project in the organisation that will own the event. Use a nearby regio
 For a **new, empty project**, review `supabase/schemas/portal.sql` and apply it once in the project's SQL editor. This is the desired schema/bootstrap source, not an idempotent migration. Do not paste it into an existing production database that already has these tables. For subsequent schema changes, use the Supabase CLI's current declarative-schema/migration workflow, review the generated SQL, and test before applying it.
 
 The schema creates `portal_settings`, `portal_organizers`, `submissions`, and a private `pitch-decks` bucket. RLS is enabled on all new exposed tables. Supabase already manages `auth.users`, `storage.buckets`, and `storage.objects`; do not recreate them. Disable anonymous sign-ins and keep the private organiser list out of user-editable auth metadata.
+
+### Enable individual team accounts
+
+After `portal.sql` is installed, review and run **`supabase/schemas/teams.sql` once**, using the SQL Editor as the project owner. This is a transactional upgrade for the original portal, and is also required on a fresh project. Do not rerun `portal.sql` to upgrade. Subsequent changes should use reviewed declarative-schema diffs/migrations.
+
+The upgrade adds teams and membership, backfills one team for every existing submission owner, and preserves existing submission IDs, ownership, status, and file paths. Existing leaders start with the roster name “Team leader”; roster names are participant-entered display names, not verified identities. Team names are set on creation; leader transfer, renaming, removal by a leader, and team deletion are not implemented. Contact organisers to correct a locked roster or account issue. Team size/eligibility rules need confirmed event rules before enforcing limits.
+
+1. Every participant signs in using their own Google/email account.
+2. The leader creates a team and chooses their roster display name.
+3. The leader generates a private invite link and shares it directly. Creating a replacement invalidates the old link. Links expire after seven days, are reusable for multiple teammates, and are bearer credentials: anyone holding a valid link who has no team can join.
+4. Members sign in, enter their display name, and explicitly confirm joining. The link token uses a URL fragment, is removed from the address bar, and is stored only in browser session storage to survive OAuth navigation. It is never placed in the OAuth redirect URL. If browser storage is unavailable or a different browser is used, paste the link again after signing in.
+5. Everyone can see the roster, saved project and linked PDF. The interface refreshes on request; it does not claim to show unsaved edits or realtime updates.
+6. Members can leave before final submission and immediately lose database/file access. Leaders cannot leave. Team membership and invites lock on final submission. Add everyone before submitting.
+
+Each account can belong to only one team. Team setup does not require the submission window to be open; project writes still require the server-controlled window and deadline. Roster changes lock when the leader submits. The existing `submissions.owner_id` is the leader's UUID, so one project per team remains enforced by its unique constraint.
+
+Membership tables have no client write grants. Narrow authenticated RPCs perform atomic create/join/leave/invite operations, enforce one-team membership, and serialize roster changes against finalization. Their privileged implementation functions live in **`portal_private`**, with explicit caller checks and empty search paths. Public wrappers use `SECURITY INVOKER`. Do **not** expose `portal_private` in Data API settings; the private invite table has no client read grants. Run the Security Advisor and inspect all new function grants after applying the upgrade.
+
+Test a leader, member, and unrelated participant through direct REST/Storage requests before launch: a member must be unable to edit/submit/upload or mint invites, an outsider must see neither the roster nor project/deck, leaving must revoke reads, rotated/expired invites must fail, and finalization must prevent joining/leaving. Local tests cover the SQL behavior; they do not replace testing on hosted Supabase.
 
 Run Supabase's Security Advisor after applying the schema. Review API grants and storage policies. Do not add broad authenticated-user or public bucket policies that bypass this schema’s ownership rules.
 
@@ -64,7 +83,7 @@ http://127.0.0.1:4321/portal/
 http://127.0.0.1:4321/portal/review/
 ```
 
-Use your actual production domain; remove local redirects from production when no longer needed. Keep the normal Supabase magic-link template using `{{ .ConfirmationURL }}`. PKCE is enabled: the link must be opened in the same browser/device where it was requested. The client exchanges the callback code and removes it from the address bar.
+Use your actual production domain; remove local redirects from production when no longer needed. Install the branded `supabase/templates/sign-in.html` body for both Magic Link and Confirm signup using the instructions in `supabase/templates/README.md`. Keep its secure `{{ .ConfirmationURL }}` variable. PKCE is enabled: the link must be opened in the same browser/device where it was requested. The client exchanges the callback code and removes it from the address bar.
 
 **Set up custom SMTP before inviting participants.** Supabase's built-in email delivery is restricted to project-team addresses and currently has a very small sending quota. Configure a sender such as Resend, Postmark, or another SMTP provider, verify the sending domain and DNS records, and test deliverability with actual participant email domains. Do not put SMTP credentials in this repository or in a `PUBLIC_` variable; they belong in Supabase Auth settings.
 
@@ -136,3 +155,11 @@ A maximum of 300 decks at 10 MB each is about 3 GB before replacement files or d
 - [PKCE browser requirements](https://supabase.com/docs/guides/auth/sessions/pkce-flow)
 - [Row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [Storage access controls](https://supabase.com/docs/guides/storage/security/access-control)
+
+## Guided portal flow
+
+The public navigation calls the portal **Team workspace**. Participants move through Sign in, Set up team, Prepare entry, and Submitted. Project and Team views stay mounted so switching views preserves unsaved form fields and selected files. Refreshing the team still warns before discarding unsaved work.
+
+Email sign-in has a dedicated inbox confirmation with resend cooldown and change-email recovery. Team invites remain stored through sign-in and joining requires explicit confirmation. Final submission has an in-page review and explicit confirmation before locking the entry. The receipt and roster lock update without a full reload.
+
+Browser regression coverage lives in `tests/portal-flow.browser.mjs`. Start the Astro dev server, then run `node tests/portal-flow.browser.mjs`; it defaults to `http://127.0.0.1:4322`. Set `PORTAL_TEST_URL` for another port, `PORTAL_TEST_BROWSER` for a Playwright channel (default `chrome`), and `PLAYWRIGHT_MODULE` if Playwright is supplied outside the repository. The test reads the public Supabase URL from the local environment and intercepts every request to that origin. It sends no real email and changes no live entries. Screenshots use illustrative test accounts. Live OAuth/provider configuration and email delivery require a separate account rehearsal.

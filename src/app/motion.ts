@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 const arrive = 'power3.out'
 
 export function initMotion() {
+  if (location.pathname.startsWith('/portal')) return
   gsap.registerPlugin(ScrollTrigger)
   const media = gsap.matchMedia()
   const root = document.documentElement

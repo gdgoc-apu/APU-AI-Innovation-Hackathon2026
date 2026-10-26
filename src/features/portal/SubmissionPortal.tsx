@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { usePortalAuth } from './usePortalAuth'
 import { loadWorkspace, portalError } from './api'
@@ -7,23 +7,44 @@ import { SignInForm } from './components/SignInForm'
 import { SubmissionForm } from './components/SubmissionForm'
 import { OrganizerDashboard } from './components/OrganizerDashboard'
 import { Notice, PortalButton } from './components/PortalUI'
+import { TeamSetup } from './components/TeamSetup'
+import { TeamRoster } from './components/TeamRoster'
+import { SubmissionReceipt } from './components/SubmissionReceipt'
+import { PortalProgress } from './components/PortalProgress'
 
 function Workspace({
   client,
   user,
   review,
   onDirtyChange,
+  dirty,
 }: {
   client: PortalClient
   user: User
   review: boolean
   onDirtyChange: (dirty: boolean) => void
+  dirty: boolean
 }) {
   const [data, setData] = useState<Awaited<
     ReturnType<typeof loadWorkspace>
   > | null>(null)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  const [view, setView] = useState<'project' | 'team'>('project')
+  const workspaceTitle = useRef<HTMLHeadingElement>(null)
+  const teamId = data?.team?.id
+  useEffect(() => {
+    if (teamId) workspaceTitle.current?.focus()
+  }, [teamId])
+  function refreshTeam() {
+    if (
+      !dirty ||
+      window.confirm(
+        'Refresh the team? Any unsaved project changes will be discarded.',
+      )
+    )
+      setRetry((value) => value + 1)
+  }
   useEffect(() => {
     let active = true
     setError('')
@@ -52,13 +73,28 @@ function Workspace({
   if (!data) return <Notice>Loading your workspace…</Notice>
   if (review && !data.isOrganizer)
     return (
-      <Notice error>
-        This account does not have organiser access. Your team entry is
-        available in the participant portal.
-      </Notice>
+      <div className="space-y-4">
+        <Notice error>
+          This account does not have organiser access. Your team entry is
+          available in the participant portal.
+        </Notice>
+        <a
+          href="/portal/"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline"
+        >
+          Go to my team workspace
+        </a>
+      </div>
     )
   return (
     <div className="space-y-6">
+      {!review && (
+        <PortalProgress
+          stage={
+            !data.team ? 1 : data.submission?.status === 'submitted' ? 3 : 2
+          }
+        />
+      )}
       {data.isOrganizer && (
         <a
           href={review ? '/portal/' : '/portal/review/'}
@@ -69,13 +105,101 @@ function Workspace({
       )}
       {review ? (
         <OrganizerDashboard client={client} initialSettings={data.settings} />
+      ) : data.team ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2
+                ref={workspaceTitle}
+                tabIndex={-1}
+                className="scroll-mt-28 break-words text-2xl font-semibold tracking-tight"
+              >
+                {data.team.name}
+              </h2>
+              <p className="mt-1 text-sm text-ink/70">
+                {data.submission?.status === 'submitted'
+                  ? 'Your final entry is received. You can view your project and team below.'
+                  : data.team.leader_id === user.id
+                    ? 'Your next step: prepare the entry and invite your teammates.'
+                    : 'You’re on the team. Your leader manages the final entry.'}
+              </p>
+            </div>
+            <div
+              role="group"
+              aria-label="Workspace views"
+              className="flex rounded-full border border-ink/20 p-1"
+            >
+              <PortalButton
+                variant={view === 'project' ? 'primary' : 'secondary'}
+                aria-pressed={view === 'project'}
+                aria-controls="workspace-project"
+                onClick={() => setView('project')}
+              >
+                Project
+              </PortalButton>
+              <PortalButton
+                variant={view === 'team' ? 'primary' : 'secondary'}
+                aria-pressed={view === 'team'}
+                aria-controls="workspace-team"
+                onClick={() => setView('team')}
+              >
+                Team ({data.members.length})
+              </PortalButton>
+            </div>
+          </div>
+          <div id="workspace-team" hidden={view !== 'team'}>
+            <TeamRoster
+              key={`${data.team.id}-${retry}`}
+              client={client}
+              team={data.team}
+              members={data.members}
+              userId={user.id}
+              locked={data.submission?.status === 'submitted'}
+              onRefresh={refreshTeam}
+            />
+          </div>
+          <div id="workspace-project" hidden={view !== 'project'}>
+            {data.team.leader_id === user.id ? (
+              <SubmissionForm
+                client={client}
+                userId={user.id}
+                initialEntry={data.submission}
+                teamName={data.team.name}
+                settings={data.settings}
+                onDirtyChange={onDirtyChange}
+                onSubmitted={(entry) =>
+                  setData((previous) =>
+                    previous?.team
+                      ? { ...previous, submission: entry }
+                      : previous,
+                  )
+                }
+              />
+            ) : data.submission ? (
+              <SubmissionReceipt client={client} entry={data.submission} />
+            ) : (
+              <Notice>
+                You’ve joined successfully. Your leader hasn’t saved a project
+                yet. You can view your teammates in the Team view, or check for
+                an update below.
+                <div className="mt-3">
+                  <PortalButton variant="secondary" onClick={refreshTeam}>
+                    Check for project updates
+                  </PortalButton>
+                </div>
+              </Notice>
+            )}
+          </div>
+        </>
       ) : (
-        <SubmissionForm
+        <TeamSetup
           client={client}
-          userId={user.id}
-          initialEntry={data.submission}
-          settings={data.settings}
-          onDirtyChange={onDirtyChange}
+          defaultName={
+            typeof user.user_metadata?.full_name === 'string'
+              ? user.user_metadata.full_name
+              : ''
+          }
+          onComplete={() => setRetry((value) => value + 1)}
         />
       )}
     </div>
@@ -91,10 +215,18 @@ export function SubmissionPortal({ review = false }: { review?: boolean }) {
     return <Notice>Loading the submission portal…</Notice>
   if (auth.phase === 'unavailable')
     return (
-      <Notice error={!!auth.error}>
-        {auth.error ||
-          'The submission portal is being prepared. Sign-in will be available here once the organisers open it.'}
-      </Notice>
+      <div className="space-y-4">
+        <Notice error={!!auth.error}>
+          {auth.error ||
+            'The submission portal is being prepared. Sign-in will be available here once the organisers open it.'}
+        </Notice>
+        <PortalButton
+          variant="secondary"
+          onClick={() => window.location.reload()}
+        >
+          Reload portal
+        </PortalButton>
+      </div>
     )
   const { client, session } = auth
   async function signOut() {
@@ -108,6 +240,7 @@ export function SubmissionPortal({ review = false }: { review?: boolean }) {
     try {
       const result = await client.auth.signOut({ scope: 'local' })
       if (result.error) throw result.error
+      setDirty(false)
     } catch {
       setSignOutError('Sign-out failed. Please try again.')
     } finally {
@@ -118,10 +251,13 @@ export function SubmissionPortal({ review = false }: { review?: boolean }) {
     <div className="space-y-6">
       {auth.error && <Notice error>{auth.error}</Notice>}
       {!session ? (
-        <SignInForm
-          client={client}
-          returnPath={review ? '/portal/review/' : '/portal/'}
-        />
+        <>
+          {!review && <PortalProgress stage={0} />}
+          <SignInForm
+            client={client}
+            returnPath={review ? '/portal/review/' : '/portal/'}
+          />
+        </>
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-ink/15 pb-6">
@@ -144,6 +280,7 @@ export function SubmissionPortal({ review = false }: { review?: boolean }) {
             user={session.user}
             review={review}
             onDirtyChange={setDirty}
+            dirty={dirty}
           />
         </>
       )}

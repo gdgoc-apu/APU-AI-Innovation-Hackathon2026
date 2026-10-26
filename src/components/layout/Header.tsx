@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { container } from '../ui/styles'
 import { BrandLogo } from '../brand/BrandLogo'
 import { ActionLink } from '../ui/ActionLink'
+import { event } from '../../features/hackathon/content'
 
 export interface NavigationItem {
   id: string
@@ -78,25 +79,59 @@ export function Header({
           id="primary-menu"
           className={`${open ? 'flex' : 'hidden'} absolute inset-x-0 top-full flex-col gap-2 border-b border-ink/15 bg-canvas p-6 xl:static xl:flex xl:flex-row xl:items-center xl:gap-6 xl:border-0 xl:p-0`}
         >
-          {items.map((link) => (
-            <a
-              key={link.id}
-              href={link.href}
-              aria-current={
-                active === link.id
-                  ? currentPath === '/'
-                    ? 'location'
-                    : 'page'
-                  : undefined
-              }
-              onClick={() => setOpen(false)}
-              className="rounded-sm py-3 text-sm font-medium text-ink/75 transition-colors hover:text-brand aria-[current]:text-brand aria-[current]:underline aria-[current]:decoration-brand/40"
-            >
-              {link.label}
-            </a>
-          ))}
-          <ActionLink href="/#register" onClick={() => setOpen(false)}>
-            Join the hackathon
+          {items
+            .filter(
+              (link) =>
+                !currentPath.startsWith('/portal') ||
+                link.id === 'event' ||
+                link.id === 'portal',
+            )
+            .map((link) => (
+              <a
+                key={link.id}
+                href={link.href}
+                aria-current={
+                  active === link.id
+                    ? currentPath === '/'
+                      ? 'location'
+                      : 'page'
+                    : undefined
+                }
+                onClick={() => setOpen(false)}
+                className="rounded-sm py-3 text-sm font-medium text-ink/75 transition-colors hover:text-brand aria-[current]:text-brand aria-[current]:underline aria-[current]:decoration-brand/40"
+              >
+                {link.label}
+              </a>
+            ))}
+          <ActionLink
+            href={
+              currentPath.startsWith('/portal')
+                ? '/'
+                : event.registration.status === 'open'
+                  ? event.registration.url
+                  : '/#register'
+            }
+            onClick={() => setOpen(false)}
+            target={
+              !currentPath.startsWith('/portal') &&
+              event.registration.status === 'open'
+                ? '_blank'
+                : undefined
+            }
+            rel={
+              !currentPath.startsWith('/portal') &&
+              event.registration.status === 'open'
+                ? 'noopener noreferrer'
+                : undefined
+            }
+          >
+            {currentPath.startsWith('/portal')
+              ? 'Back to hackathon'
+              : 'Register now'}
+            {!currentPath.startsWith('/portal') &&
+              event.registration.status === 'open' && (
+                <span className="sr-only"> (opens in a new tab)</span>
+              )}
           </ActionLink>
         </div>
       </nav>

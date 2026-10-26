@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { Section } from '../../../components/ui/Section'
 import { prizePool, prizes } from '../content'
 
@@ -96,7 +97,7 @@ export function Prizes() {
   return (
     <Section id="prizes" title="Prize pool.">
       <div data-reveal-item className="prize-total">
-        <p className="font-display text-[clamp(3.5rem,7.5vw,6rem)] leading-none font-semibold tracking-[-0.035em] text-[#274a9d] tabular-nums">
+        <p className="prize-total__amount font-display">
           RM{prizePool.toLocaleString('en-MY')}
         </p>
         <p className="mt-4 text-lg text-ink/70 sm:text-xl">in cash prizes</p>
@@ -107,17 +108,24 @@ export function Prizes() {
             data-reveal-item
             key={award.place}
             className={`prize-podium__entry prize-podium__entry--${award.position}`}
+            style={
+              {
+                '--prize-fill': award.light,
+                '--prize-ink': award.ink,
+                '--prize-border': award.fill,
+              } as CSSProperties
+            }
           >
             <PrizeTrophy award={award} />
-            <h3 className="prize-podium__place" style={{ color: award.ink }}>
-              {award.place}
-            </h3>
-            <p
-              className="prize-podium__amount font-display"
-              style={{ color: award.ink }}
-            >
-              RM{award.amount.toLocaleString('en-MY')}
-            </p>
+            <div className="prize-podium__step">
+              <h3 className="prize-podium__place">{award.place}</h3>
+              <p
+                className="prize-podium__amount font-display"
+                style={{ color: award.ink }}
+              >
+                RM{award.amount.toLocaleString('en-MY')}
+              </p>
+            </div>
           </li>
         ))}
       </ol>
@@ -130,7 +138,7 @@ export function Prizes() {
           <li
             data-reveal-item
             key={award.place}
-            className="flex items-center gap-3 sm:gap-5"
+            className="prize-honours__entry"
           >
             <svg
               className={index === 0 ? 'text-[#274a9d]' : 'text-[#8d2c65]'}

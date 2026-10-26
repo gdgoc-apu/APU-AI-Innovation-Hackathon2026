@@ -27,6 +27,7 @@ const {
       // Decide before first paint; release the page even if the motion bundle fails.
       try {
         if (
+          !location.pathname.startsWith('/portal') &&
           !sessionStorage.getItem('apu-intro-seen') &&
           !location.hash &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -54,7 +55,7 @@ const {
     <title>{title}</title>
   </head>
   <body>
-    <SplashScreen />
+    {!Astro.url.pathname.startsWith('/portal') && <SplashScreen />}
     <div
       id="top"
       class="min-h-svh bg-canvas font-sans text-ink selection:bg-leaf selection:text-canvas"

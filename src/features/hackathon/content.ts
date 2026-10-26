@@ -1,4 +1,10 @@
 export type Accent = 'brand' | 'leaf' | 'rose'
+
+// Populate with the organiser's confirmed social profiles and Discord invite.
+export const communityLinks: readonly {
+  label: string
+  url: `https://${string}`
+}[] = []
 export interface Track {
   id: string
   title: string
@@ -36,9 +42,8 @@ export const event: Readonly<EventDetails> = {
   date: 'Dates to be announced',
   venue: 'Asia Pacific University, Kuala Lumpur',
   registration: {
-    status: 'upcoming',
-    message:
-      'The registration link and participation details will be shared here once confirmed.',
+    status: 'open',
+    url: 'https://forms.gle/hUwwa6zvepqhT6fr6',
   },
   description: 'When Cloud, IoT, and Network Converge',
 }
