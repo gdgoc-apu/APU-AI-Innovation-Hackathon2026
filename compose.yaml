@@ -1,7 +1,56 @@
+# Production stack for the hackathon site and portal API. Lives at ~/apu-hackathon on the VPS.
+# .env on the VPS is hand-maintained (the API's values, see .env.example); CD only rewrites
+# its TAG= line. Changing an API value needs only `docker compose up -d`, not a rebuild.
+# The frontend's PUBLIC_* values are baked into the static bundle at CI build time instead.
+#
+# Start order matters (the edge network is external, owned by edgectl):
+#   1. edgectl init
+#   2. docker compose up -d
+#   3. edgectl add hackathon apu-hackathon-frontend:80 --host <your-domain>
+#   4. edgectl add hackathon-api apu-hackathon-api:3000 --host <your-api-domain>
+#
+# No host ports are published anywhere. The frontend and api are on the shared edge network
+# (the browser calls the API directly); redis is reachable only on this project's internal network.
 services:
   frontend:
     image: apu-hackathon-frontend:${TAG:-latest}
     container_name: apu-hackathon-frontend
     restart: unless-stopped
-    ports:
-      - '127.0.0.1:4321:80'
+    networks:
+      edge:
+        aliases: [apu-hackathon-frontend]   # project-prefixed: avoids alias collisions on the shared network
+
+  api:
+    image: apu-hackathon-api:${TAG:-latest}
+    container_name: apu-hackathon-api
+    restart: unless-stopped
+    env_file: .env
+    # These override anything in .env so the container always talks to the bundled Redis.
+    environment:
+      PORT: '3000'
+      REDIS_URL: redis://redis:6379
+    networks:
+      edge:
+        aliases: [apu-hackathon-api]
+      internal:
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    container_name: apu-hackathon-redis
+    restart: unless-stopped
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    networks: [internal]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  edge:
+    name: cindy-edge        # <your-username>-edge: must match what `edgectl init` created
+    external: true
+  internal: {}

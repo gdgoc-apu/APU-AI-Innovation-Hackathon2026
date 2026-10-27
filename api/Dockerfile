@@ -12,10 +12,29 @@ COPY api ./api
 COPY shared ./shared
 RUN npm run build:api
 
+# The root package.json also carries the whole frontend (astro, react, three, uppy...).
+# Rewrite it to only the API's runtime packages, then install against the existing lockfile
+# so versions stay pinned while everything else is pruned from the image.
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+RUN node -e " \
+  const fs = require('fs'); \
+  const keep = [ \
+    '@aws-sdk/client-s3', '@aws-sdk/credential-providers', '@aws-sdk/s3-request-presigner', \
+    '@nestjs/common', '@nestjs/core', '@nestjs/platform-express', \
+    '@supabase/supabase-js', 'bullmq', 'ioredis', 'jsonwebtoken', 'jwks-rsa', \
+    'mailgun.js', 'reflect-metadata', 'rxjs', \
+  ]; \
+  const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')); \
+  const missing = keep.filter((name) => !pkg.dependencies[name]); \
+  if (missing.length) { console.error('Not in package.json dependencies: ' + missing.join(', ')); process.exit(1); } \
+  pkg.dependencies = Object.fromEntries(keep.map((name) => [name, pkg.dependencies[name]])); \
+  delete pkg.devDependencies; \
+  fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2)); \
+  " \
+  && npm install --omit=dev --ignore-scripts --no-audit --no-fund \
+  && npm cache clean --force
 
 FROM node:22-alpine AS runtime
 WORKDIR /app
@@ -25,7 +44,9 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 # api/package.json marks the compiled output as CommonJS.
 COPY api/package.json ./api/package.json
-COPY --from=build /app/api/dist ./api/dist
+# Only the compiled sources: compiled tests (api/dist/api/test) stay out of the image.
+COPY --from=build /app/api/dist/api/src ./api/dist/api/src
+COPY --from=build /app/api/dist/shared ./api/dist/shared
 # Read at boot, so the branded template has to travel with the image.
 COPY supabase/templates ./supabase/templates
 

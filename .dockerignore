@@ -8,4 +8,6 @@ dist
 docs
 tests
 supabase
+# The API image ships the sign-in email template it reads at boot.
+!supabase/templates
 *.md
