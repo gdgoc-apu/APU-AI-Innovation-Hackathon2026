@@ -7,25 +7,25 @@ const podium = [
     ...prizes[0],
     rank: 1,
     position: 'first',
-    fill: '#dfd3f4',
-    light: '#f5f0fd',
-    ink: '#63399c',
+    fill: '#f0c14d',
+    light: '#fff3c4',
+    ink: '#5c4300',
   },
   {
     ...prizes[1],
     rank: 2,
     position: 'second',
-    fill: '#cfdefa',
-    light: '#f0f5ff',
-    ink: '#274a9d',
+    fill: '#7eb0f5',
+    light: '#d6e6ff',
+    ink: '#14357a',
   },
   {
     ...prizes[2],
     rank: 3,
     position: 'third',
-    fill: '#f3cee2',
-    light: '#fff0f8',
-    ink: '#8d2c65',
+    fill: '#ff9b92',
+    light: '#ffd9d4',
+    ink: '#8a241c',
   },
 ] as const
 
@@ -147,7 +147,7 @@ export function Prizes() {
             className="prize-honours__entry"
           >
             <svg
-              className={index === 0 ? 'text-[#274a9d]' : 'text-[#8d2c65]'}
+              className={index === 0 ? 'text-[#14357a]' : 'text-[#0c4a28]'}
               width="40"
               height="48"
               viewBox="0 0 40 48"
@@ -164,7 +164,7 @@ export function Prizes() {
                 cx="20"
                 cy="31"
                 r="14"
-                fill={index === 0 ? '#edf3ff' : '#fff0f7'}
+                fill={index === 0 ? '#d6e6ff' : '#d7f5e3'}
                 stroke="currentColor"
                 strokeWidth="1.3"
               />

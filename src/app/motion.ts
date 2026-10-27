@@ -1,5 +1,9 @@
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { initConvergenceMotion } from './convergence-motion'
+import { initScrollChroma } from './scroll-chroma'
+import { initSiteInteractions } from './site-interactions'
+import { initSculptureScenes } from './sculpture-scenes'
 
 const arrive = 'power3.out'
 const soft = 'power2.out'
@@ -7,6 +11,10 @@ const soft = 'power2.out'
 export function initMotion() {
   if (location.pathname.startsWith('/portal')) return
   gsap.registerPlugin(ScrollTrigger)
+  initScrollChroma()
+  initConvergenceMotion()
+  initSiteInteractions()
+  initSculptureScenes()
   const media = gsap.matchMedia()
   const root = document.documentElement
   const splash = document.querySelector<HTMLElement>('.splash')
@@ -52,6 +60,8 @@ export function initMotion() {
       if (wash && heroSection) {
         const blue = wash.querySelector('.hero-wash__blue')
         const pink = wash.querySelector('.hero-wash__pink')
+        const yellow = wash.querySelector('.hero-wash__yellow')
+        const green = wash.querySelector('.hero-wash__green')
         const drift = [
           gsap.to(blue, {
             xPercent: -50,
@@ -68,6 +78,26 @@ export function initMotion() {
             yPercent: -36,
             scale: 1.12,
             duration: 7,
+            repeat: -1,
+            yoyo: true,
+            ease: 'sine.inOut',
+            paused: true,
+          }),
+          gsap.to(yellow, {
+            xPercent: -28,
+            yPercent: 18,
+            scale: 1.1,
+            duration: 6.4,
+            repeat: -1,
+            yoyo: true,
+            ease: 'sine.inOut',
+            paused: true,
+          }),
+          gsap.to(green, {
+            xPercent: 24,
+            yPercent: -20,
+            scale: 1.06,
+            duration: 8,
             repeat: -1,
             yoyo: true,
             ease: 'sine.inOut',
@@ -90,8 +120,8 @@ export function initMotion() {
         })
 
         // Soft parallax on the wash as the hero scrolls past.
-        gsap.to([blue, pink], {
-          yPercent: (index) => (index === 0 ? 18 : -14),
+        gsap.to([blue, pink, yellow, green], {
+          yPercent: (index) => (index % 2 === 0 ? 18 : -14),
           ease: 'none',
           scrollTrigger: {
             trigger: heroSection,

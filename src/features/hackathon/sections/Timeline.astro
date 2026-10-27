@@ -1,0 +1,14 @@
+---
+import { Timeline } from './Timeline'
+interface Props {
+  hideTitle?: boolean
+}
+const { hideTitle = false } = Astro.props
+---
+
+<Timeline hideTitle={hideTitle} />
+
+<script>
+  import { initTimeline } from '../timeline'
+  initTimeline()
+</script>

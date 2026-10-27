@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { PortalHelp } from './PortalHelp'
 
 export const inputStyle =
-  'mt-2 min-h-12 w-full rounded-lg border border-ink/20 bg-white px-4 py-3 text-base text-ink shadow-none transition-[border-color,box-shadow] placeholder:text-ink/45 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 disabled:cursor-not-allowed disabled:bg-ink/5 disabled:text-ink/65'
+  'mt-2 min-h-12 w-full rounded-xl border border-[#c8cde2] bg-white px-4 py-3 text-base text-ink shadow-none transition-[border-color,box-shadow] placeholder:text-ink/60 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 disabled:cursor-not-allowed disabled:bg-ink/5 disabled:text-ink/65'
 
 export function PortalButton({
   children,
@@ -15,7 +15,7 @@ export function PortalButton({
   return (
     <button
       {...props}
-      className={`inline-flex min-h-12 items-center justify-center rounded-full px-6 py-3 text-sm font-semibold transition-colors duration-200 active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${variant === 'primary' ? 'bg-ink text-white hover:bg-brand' : 'border border-ink/20 bg-white text-ink hover:border-brand/40 hover:bg-panel-blue/60'} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center rounded-full px-6 py-3 text-sm font-semibold transition-colors duration-200 active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${variant === 'primary' ? 'bg-brand text-white hover:bg-[#233fa8]' : 'border border-[#c8cde2] bg-white text-ink hover:border-brand/40 hover:bg-panel-violet/45'} ${className}`}
     >
       {children}
     </button>

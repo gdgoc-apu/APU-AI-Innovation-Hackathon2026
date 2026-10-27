@@ -1,4 +1,4 @@
-# APU AI Innovation Hackathon 2026 Implementation Plan
+# APU Cloud Innovation Hackathon 2026 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

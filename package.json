@@ -1,5 +1,5 @@
 {
-  "name": "apu-ai-innovation-hackathon-2026",
+  "name": "apu-cloud-innovation-hackathon-2026",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -39,7 +39,8 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "three": "0.186.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
@@ -53,6 +54,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/supertest": "^7.2.1",
+    "@types/three": "0.186.0",
     "eslint": "^9.19.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "globals": "^15.14.0",

@@ -3,12 +3,12 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
 /** Desktop-only interactive layer: magnets, tilt, glow, progress, counters. */
 export function initInteraction() {
-  if (location.pathname.startsWith('/portal')) return
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return
 
   gsap.registerPlugin(ScrollTrigger)
   const cleanups: (() => void)[] = []
+  const portal = location.pathname.startsWith('/portal')
+  const pointer = matchMedia('(hover: hover) and (pointer: fine)').matches
 
   // —— Scroll progress ——
   const progress = document.createElement('div')
@@ -26,6 +26,8 @@ export function initInteraction() {
     },
   })
   cleanups.push(() => progress.remove())
+
+  if (portal || !pointer) return () => cleanups.forEach((fn) => fn())
 
   // —— Ambient cursor glow ——
   const glow = document.createElement('div')
@@ -78,40 +80,42 @@ export function initInteraction() {
     })
 
   // —— Challenge card tilt + spotlight ——
-  document.querySelectorAll<HTMLElement>('.challenge-card').forEach((card) => {
-    const onPointer = (event: PointerEvent) => {
-      const box = card.getBoundingClientRect()
-      const px = (event.clientX - box.left) / box.width
-      const py = (event.clientY - box.top) / box.height
-      const rx = (0.5 - py) * 10
-      const ry = (px - 0.5) * 12
-      card.style.setProperty('--spot-x', `${px * 100}%`)
-      card.style.setProperty('--spot-y', `${py * 100}%`)
-      gsap.to(card, {
-        rotateX: rx,
-        rotateY: ry,
-        transformPerspective: 900,
-        transformOrigin: 'center',
-        duration: 0.35,
-        ease: 'power3.out',
-        overwrite: 'auto',
+  document
+    .querySelectorAll<HTMLElement>('.challenge-card, .chroma-card')
+    .forEach((card) => {
+      const onPointer = (event: PointerEvent) => {
+        const box = card.getBoundingClientRect()
+        const px = (event.clientX - box.left) / box.width
+        const py = (event.clientY - box.top) / box.height
+        const rx = (0.5 - py) * 10
+        const ry = (px - 0.5) * 12
+        card.style.setProperty('--spot-x', `${px * 100}%`)
+        card.style.setProperty('--spot-y', `${py * 100}%`)
+        gsap.to(card, {
+          rotateX: rx,
+          rotateY: ry,
+          transformPerspective: 900,
+          transformOrigin: 'center',
+          duration: 0.35,
+          ease: 'power3.out',
+          overwrite: 'auto',
+        })
+      }
+      const reset = () => {
+        gsap.to(card, {
+          rotateX: 0,
+          rotateY: 0,
+          duration: 0.55,
+          ease: 'power3.out',
+        })
+      }
+      card.addEventListener('pointermove', onPointer)
+      card.addEventListener('pointerleave', reset)
+      cleanups.push(() => {
+        card.removeEventListener('pointermove', onPointer)
+        card.removeEventListener('pointerleave', reset)
       })
-    }
-    const reset = () => {
-      gsap.to(card, {
-        rotateX: 0,
-        rotateY: 0,
-        duration: 0.55,
-        ease: 'power3.out',
-      })
-    }
-    card.addEventListener('pointermove', onPointer)
-    card.addEventListener('pointerleave', reset)
-    cleanups.push(() => {
-      card.removeEventListener('pointermove', onPointer)
-      card.removeEventListener('pointerleave', reset)
     })
-  })
 
   // —— Hero artwork follows the pointer ——
   const art = document.querySelector<HTMLElement>('[data-hero-art]')

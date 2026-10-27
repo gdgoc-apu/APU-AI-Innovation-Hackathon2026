@@ -13,7 +13,7 @@ interface Props {
 }
 const {
   title = event.name,
-  description = 'APU AI Innovation Hackathon 2026 by GDGOC APU. Explore the challenges, schedule, and participation details.',
+  description = `${event.name}, organised by ${event.organizer}, with event execution supported by ${event.supportingOrganization}. Explore the challenges, schedule, and participation details.`,
 } = Astro.props
 ---
 
@@ -54,12 +54,24 @@ const {
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <title>{title}</title>
   </head>
-  <body>
+  <body
+    data-surface={
+      Astro.url.pathname.startsWith('/portal') ? 'portal' : 'public'
+    }
+  >
     {!Astro.url.pathname.startsWith('/portal') && <SplashScreen />}
     <div
       id="top"
-      class="min-h-svh bg-canvas font-sans text-ink selection:bg-leaf selection:text-canvas"
+      class="min-h-svh bg-canvas font-sans text-ink selection:bg-[#d6e6ff] selection:text-ink"
     >
+      {!Astro.url.pathname.startsWith('/portal') && (
+        <div class="chroma-field" aria-hidden="true">
+          <span class="chroma-orb chroma-orb--blue" />
+          <span class="chroma-orb chroma-orb--red" />
+          <span class="chroma-orb chroma-orb--yellow" />
+          <span class="chroma-orb chroma-orb--green" />
+        </div>
+      )}
       <a
         href="#main"
         class="sr-only z-50 bg-brand p-4 text-canvas focus:fixed focus:top-2 focus:left-2 focus:not-sr-only"

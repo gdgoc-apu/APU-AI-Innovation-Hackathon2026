@@ -1,6 +1,6 @@
 import { container } from '../ui/styles'
 import { BrandLogo } from '../brand/BrandLogo'
-import { communityLinks } from '../../features/hackathon/content'
+import { communityLinks, event } from '../../features/hackathon/content'
 
 export function Footer({
   eventName,
@@ -24,6 +24,10 @@ export function Footer({
             <BrandLogo />
           </a>
           <p className="max-w-sm leading-relaxed text-ink/70">{eventName}</p>
+          <p className="max-w-sm text-xs leading-relaxed text-ink/70">
+            Organised by {organizer}. Event coordination and execution supported
+            by {event.supportingOrganization}.
+          </p>
         </div>
 
         {communityLinks.length > 0 && (

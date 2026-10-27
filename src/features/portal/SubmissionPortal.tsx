@@ -312,7 +312,7 @@ export function SubmissionPortal({
       ? '/portal/review/'
       : '/portal/'
   return (
-    <div className="space-y-6">
+    <div className="portal-surface space-y-6">
       {auth.error && <Notice error>{auth.error}</Notice>}
       {!session ? (
         <SignInForm client={client} returnPath={returnPath} />

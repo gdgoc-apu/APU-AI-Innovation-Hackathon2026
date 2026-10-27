@@ -1,0 +1,32 @@
+---
+interface Props {
+  reverse?: boolean
+}
+const { reverse = false } = Astro.props
+const words = [
+  { text: 'Cloud', color: '#4285F4' },
+  { text: 'IoT', color: '#0d7a3a' },
+  { text: 'Network', color: '#d93025' },
+  { text: 'Gemini', color: '#8a5200' },
+  { text: 'Build', color: '#1a56d6' },
+  { text: 'Converge', color: '#0d7a3a' },
+  { text: 'Campus', color: '#d93025' },
+  { text: 'Create', color: '#8a5200' },
+]
+const loop = [...words, ...words]
+---
+
+<div
+  class:list={['kinetic-ribbon', { 'kinetic-ribbon--reverse': reverse }]}
+  data-kinetic
+  aria-hidden="true"
+>
+  <div class="kinetic-ribbon__track">
+    {loop.map((word) => (
+      <span class="kinetic-ribbon__word" style={`--word:${word.color}`}>
+        {word.text}
+        <span class="kinetic-ribbon__dot">·</span>
+      </span>
+    ))}
+  </div>
+</div>

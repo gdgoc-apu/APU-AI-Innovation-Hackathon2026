@@ -1,9 +1,11 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro'
 import DirectorySection from '../features/hackathon/components/DirectorySection.astro'
+import PartnerStrip from '../features/hackathon/components/PartnerStrip.astro'
 import { communityGroups } from '../features/hackathon/directory'
 import { event, communityLinks } from '../features/hackathon/content'
 import { container, heading } from '../components/ui/styles'
+import KineticRibbon from '../features/hackathon/components/KineticRibbon.astro'
 const confirmedGroups = communityGroups.filter(
   (group) => group.entries.length > 0,
 )
@@ -26,13 +28,15 @@ const otherLinks = communityLinks.filter((link) => link.platform !== 'discord')
       Connect with GDGOC APU, find teammates, and stay up to date with the
       hackathon.
     </p>
-
-    <div class="my-12 grid gap-6 md:grid-cols-2 md:gap-8">
+  </div>
+  <KineticRibbon reverse />
+  <div class={`${container} pb-14 md:pb-20`}>
+    <div class="grid gap-6 md:grid-cols-2 md:gap-8">
       {discord && (
         <section
           data-reveal-item
           aria-labelledby={`community-${discord.platform}`}
-          class="rounded-2xl border border-brand/20 bg-panel-blue/50 p-7"
+          class="chroma-card rounded-2xl border border-[#4285F4]/35 bg-[#d6e6ff] p-7"
         >
           <h2
             id={`community-${discord.platform}`}
@@ -60,7 +64,7 @@ const otherLinks = communityLinks.filter((link) => link.platform !== 'discord')
         <section
           data-reveal-item
           aria-labelledby={`community-${link.platform}`}
-          class="rounded-2xl border border-ink/10 p-7"
+          class="chroma-card rounded-2xl border border-[#e0a800]/45 bg-[#fff3c4] p-7"
         >
           <h2
             id={`community-${link.platform}`}
@@ -105,14 +109,18 @@ const otherLinks = communityLinks.filter((link) => link.platform !== 'discord')
     ) : (
       <div class="rounded-2xl border border-dashed border-ink/15 bg-canvas px-6 py-10">
         <h2 class="text-xl font-semibold tracking-tight text-ink">
-          Speakers, judges, and partners
+          Speakers and judges
         </h2>
         <p class="mt-3 max-w-2xl leading-relaxed text-ink/65">
-          Confirmed speakers, judges, and partners will appear here as they are
-          announced. Check Discord for the latest updates.
+          Confirmed speakers and judges will appear here as they are announced.
+          Check Discord for the latest updates.
         </p>
       </div>
     )}
+
+    <div class="mt-12">
+      <PartnerStrip contained />
+    </div>
 
     <a
       href="/event/"

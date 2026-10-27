@@ -40,29 +40,6 @@ const timelineScript = `(() => {
   const root = document.getElementById('timeline')
   const track = root && root.querySelector('[data-track]')
   if (!track) return
-  const DAY = 864e5
-  const d = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10))
-  const t = d(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date()))
-  const days = (n) => (n === 1 ? 'Tomorrow' : 'In ' + n + ' days')
-
-  let next = null
-  track.querySelectorAll('[data-milestone]').forEach((el) => {
-    const s = d(el.dataset.start)
-    const e = d(el.dataset.end || el.dataset.start)
-    let state, text
-    if (t > e) [state, text] = ['past', 'Done']
-    else if (t >= s) [state, text] = ['now', s === e ? 'Today' : 'Happening now']
-    else if (!next) [state, text] = ['next', days((s - t) / DAY)]
-    else [state, text] = ['upcoming', days((s - t) / DAY)]
-    if (state === 'next' || state === 'now') next = next || el
-    if (state === 'now') el.setAttribute('aria-current', 'step')
-    el.dataset.state = state
-    // The dark card shows "next" visually; screen readers get it in words.
-    const status = el.querySelector('[data-status]')
-    status.textContent = text
-    if (state === 'next') status.insertAdjacentHTML('afterbegin', '<span class="sr-only">Up next: </span>')
-  })
-
   // Scroll travel: pin the stage while the page scrolls past a runway as tall
   // as the hidden overflow, and map that vertical distance onto the track.
   // Runs on every viewport — including large screens — so vertical scroll
@@ -82,6 +59,7 @@ const timelineScript = `(() => {
     Object.assign(stage.style, { position: '', top: '', minHeight: '' })
     Object.assign(track.style, { overflowX: '', scrollSnapType: '' })
     runway.style.height = ''
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     offset = header ? header.offsetHeight : 0
     // Force a reflow so scrollWidth reflects the full milestone row.
     void track.offsetWidth

@@ -69,6 +69,37 @@
   }
 }
 
+/* Warm white and primary geometry from the Canva Instagram poster. */
+.poster-surface {
+  background:
+    radial-gradient(at 0% 30%, #e2eeff, transparent 55%),
+    radial-gradient(at 100% 50%, #fff9d1, transparent 55%),
+    radial-gradient(at 15% 100%, #fce5e7, transparent 55%), #fffefa;
+}
+.sculpture-viewport {
+  position: relative;
+  isolation: isolate;
+}
+.sculpture-viewport--hero {
+  aspect-ratio: 1;
+}
+.sculpture-viewport canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sculpture-fallback {
+  transition: opacity 180ms ease;
+}
+[data-scene-ready='true'] > .sculpture-fallback {
+  opacity: 0;
+}
+[data-scene-ready='false'] > canvas {
+  visibility: hidden;
+}
+
 /* The intro is progressive enhancement: absent JavaScript, the page stays open. */
 .splash {
   position: fixed;
@@ -118,18 +149,60 @@ header[data-elevated] {
   mask-image: linear-gradient(#000 0%, #000 60%, transparent 100%);
 }
 .hero-wash__blue,
-.hero-wash__pink {
+.hero-wash__pink,
+.hero-wash__yellow,
+.hero-wash__green {
   position: absolute;
   width: 85%;
   height: 115%;
+}
+
+/* Operational screens use the same colour world without scroll choreography. */
+body[data-surface='portal'] #top {
+  background:
+    radial-gradient(ellipse at 0% 0%, #c5daff 0%, transparent 42%),
+    radial-gradient(ellipse at 100% 8%, #ffe7a3 0%, transparent 36%),
+    radial-gradient(ellipse at 100% 80%, #ffd0cb 0%, transparent 40%),
+    radial-gradient(ellipse at 0% 90%, #b7ebc9 0%, transparent 42%), #fffefa;
+}
+body[data-surface='portal'] main {
+  min-height: 65svh;
+}
+body[data-surface='portal'] footer {
+  background: #fff;
+}
+.portal-guide::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 260px;
+  height: 260px;
+  right: -140px;
+  bottom: -150px;
+  border: 36px solid #c3abec;
+  border-radius: 50%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portal-surface {
+    transition:
+      opacity 220ms var(--ease-arrive),
+      transform 220ms var(--ease-arrive);
+  }
+  @starting-style {
+    .portal-surface {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
 }
 .hero-wash__blue {
   left: 45%;
   top: -20%;
   background: radial-gradient(
     ellipse,
-    #bfd8ff 0%,
-    #dfebff 34%,
+    #e2eeff 0%,
+    #edf4ff 34%,
     transparent 68%
   );
 }
@@ -138,9 +211,34 @@ header[data-elevated] {
   top: 20%;
   background: radial-gradient(
     ellipse,
-    #ffcadd 0%,
-    #ffe5ed 34%,
+    #ffd0cb 0%,
+    #fff0ef 34%,
     transparent 68%
+  );
+}
+.hero-wash__yellow {
+  right: -30%;
+  bottom: -20%;
+  left: auto;
+  width: 70%;
+  height: 80%;
+  background: radial-gradient(
+    ellipse,
+    #ffe7a3 0%,
+    #fff6d4 36%,
+    transparent 70%
+  );
+}
+.hero-wash__green {
+  left: 20%;
+  bottom: -35%;
+  width: 62%;
+  height: 70%;
+  background: radial-gradient(
+    ellipse,
+    #b7ebc9 0%,
+    #e7f8ee 40%,
+    transparent 72%
   );
 }
 .prize-total {
@@ -192,8 +290,8 @@ header[data-elevated] {
   color: var(--prize-ink);
 }
 .prize-podium__entry--first .prize-podium__step {
-  background: #eee6f9;
-  border-color: #bda6df;
+  background: var(--prize-fill);
+  border-color: var(--prize-border);
 }
 .prize-trophy {
   display: block;
@@ -359,15 +457,16 @@ header[data-elevated] {
   left: 0;
   z-index: 80;
   width: 100%;
-  height: 3px;
+  height: 4px;
   transform: scaleX(0);
   transform-origin: 0 50%;
   pointer-events: none;
   background: linear-gradient(
     90deg,
-    var(--color-brand),
-    var(--color-signal-violet),
-    var(--color-rose)
+    var(--color-google-blue),
+    var(--color-google-red),
+    var(--color-google-yellow),
+    var(--color-google-green)
   );
 }
 .cursor-glow {
@@ -383,7 +482,8 @@ header[data-elevated] {
   opacity: 0;
   background: radial-gradient(
     circle,
-    color-mix(in srgb, var(--color-brand) 22%, transparent) 0%,
+    color-mix(in srgb, var(--glow, var(--color-google-blue)) 32%, transparent)
+      0%,
     transparent 68%
   );
   transition: opacity 280ms ease;
@@ -456,10 +556,173 @@ header[data-elevated] {
     transition: transform 400ms var(--ease-arrive);
   }
 }
+.chroma-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.chroma-orb {
+  position: absolute;
+  width: min(70vw, 640px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.chroma-orb--blue {
+  top: -12%;
+  left: -18%;
+  background: radial-gradient(circle, #9ec5ff8c, transparent 68%);
+}
+.chroma-orb--red {
+  top: 28%;
+  right: -22%;
+  background: radial-gradient(circle, #ffb4ac80, transparent 68%);
+}
+.chroma-orb--yellow {
+  bottom: 8%;
+  left: 8%;
+  background: radial-gradient(circle, #ffe08a8c, transparent 68%);
+}
+.chroma-orb--green {
+  right: 6%;
+  bottom: -18%;
+  background: radial-gradient(circle, #8ee0ad80, transparent 68%);
+}
+#top > main,
+#top > footer {
+  position: relative;
+  z-index: 1;
+}
+footer::before {
+  content: '';
+  display: block;
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--color-google-blue),
+    var(--color-google-red),
+    var(--color-google-yellow),
+    var(--color-google-green)
+  );
+}
+.kinetic-ribbon {
+  width: 100%;
+  max-width: 100%;
+  overflow: clip;
+  border-block: 1px solid #19191914;
+  background: #fffefa;
+  padding: 0.7rem 0;
+}
+.kinetic-ribbon__track {
+  display: flex;
+  width: max-content;
+  animation: kinetic-ribbon 32s linear infinite;
+}
+.kinetic-ribbon--reverse .kinetic-ribbon__track {
+  animation-direction: reverse;
+}
+.kinetic-ribbon__word {
+  display: inline-flex;
+  align-items: center;
+  color: var(--word, var(--color-google-blue));
+  font-size: clamp(2.4rem, 7vw, 5.5rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  padding-inline: 0.35em;
+}
+.kinetic-ribbon__dot {
+  margin-left: 0.45em;
+  color: #191919;
+  font-weight: 600;
+}
+@keyframes kinetic-ribbon {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+[data-scroll-ink] span {
+  margin-inline: 0.22em;
+  color: color-mix(
+    in srgb,
+    var(--word, #1a56d6) calc(var(--fill, 0) * 100%),
+    #5c5966
+  );
+}
+.faq-item[open] {
+  background: #d6e6ff;
+}
+.faq-item:nth-child(4n + 2)[open] {
+  background: #fff1c2;
+}
+.faq-item:nth-child(4n + 3)[open] {
+  background: #d7f5e3;
+}
+.faq-item:nth-child(4n + 4)[open] {
+  background: #ffd9d4;
+}
+.portal-surface::before {
+  content: '';
+  display: block;
+  height: 4px;
+  margin-bottom: 1.25rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--color-google-blue),
+    var(--color-google-red),
+    var(--color-google-yellow),
+    var(--color-google-green)
+  );
+}
+.chroma-card {
+  position: relative;
+  transition:
+    border-color 200ms ease,
+    box-shadow 280ms ease;
+}
+.chroma-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    color-mix(in srgb, white 62%, transparent),
+    transparent 42%
+  );
+  transition: opacity 220ms ease;
+}
+.chroma-card:hover::before {
+  opacity: 1;
+}
+.chroma-card > * {
+  position: relative;
+  z-index: 1;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .chroma-card:hover {
+    box-shadow: 0 18px 36px -22px #19191933;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .scroll-progress,
-  .cursor-glow {
+  .cursor-glow,
+  .chroma-field {
     display: none;
+  }
+  .kinetic-ribbon__track {
+    animation: none;
+  }
+  [data-scroll-ink] span {
+    --fill: 1 !important;
   }
   html[data-splash-pending] .splash {
     display: none;

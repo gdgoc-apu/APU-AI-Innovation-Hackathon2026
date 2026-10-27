@@ -13,6 +13,42 @@ export interface DirectoryGroup {
   entries: readonly DirectoryEntry[]
 }
 
+/** Display order is part of the event's approved sponsor lockup. */
+export const eventPartners = [
+  {
+    id: 'nexconnect',
+    name: 'NexConnect 2026',
+    image: '/partners/nexconnect-2026.png',
+    width: 1140,
+    height: 1136,
+    role: '',
+  },
+  {
+    id: 'ntt-data',
+    name: 'NTT DATA',
+    image: '/partners/ntt-data.svg',
+    width: 340,
+    height: 70,
+    role: 'Sponsor',
+  },
+  {
+    id: 'google-cloud',
+    name: 'Google Cloud',
+    image: '/partners/google-cloud.svg',
+    width: 123,
+    height: 20,
+    role: '',
+  },
+  {
+    id: 'gdgoc-apu',
+    name: 'GDGOC APU',
+    image: null,
+    width: 0,
+    height: 0,
+    role: 'Event execution support',
+  },
+] as const
+
 // Add only confirmed people and partners; use locally stored, approved images.
 export const communityGroups: readonly DirectoryGroup[] = [
   {

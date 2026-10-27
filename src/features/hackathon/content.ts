@@ -21,6 +21,7 @@ export interface Track {
   title: string
   description: string
   accent: Accent
+  ideas: readonly string[]
 }
 export type MilestoneCategory =
   'Registration' | 'Workshop' | 'Deadline' | 'Judging' | 'Results'
@@ -31,6 +32,7 @@ export interface Milestone {
   dateTime: string
   end?: string
   time?: string
+  endsAt?: string
   title: string
   description: string
   category: MilestoneCategory
@@ -55,6 +57,7 @@ export type RegistrationState =
 interface EventDetails {
   name: string
   organizer: string
+  supportingOrganization: string
   date: string
   venue: string
   description: string
@@ -63,9 +66,10 @@ interface EventDetails {
 
 // Replace unconfirmed details here before publishing.
 export const event: Readonly<EventDetails> = {
-  name: 'APU AI Innovation Hackathon 2026',
-  organizer: 'GDGOC APU',
-  date: '26 Oct – 15 Nov 2026',
+  name: 'APU Cloud Innovation Hackathon 2026',
+  organizer: 'APU School of Technology',
+  supportingOrganization: 'GDGOC APU',
+  date: '26 Oct – 17 Nov 2026',
   venue: 'Asia Pacific University, Kuala Lumpur',
   registration: {
     status: 'open',
@@ -76,6 +80,11 @@ export const event: Readonly<EventDetails> = {
 export const tracks: readonly Track[] = [
   {
     id: 'human',
+    ideas: [
+      'Finding and accessing campus services',
+      'More accessible student experiences',
+      'Connecting students with campus resources',
+    ],
     title: 'Smart Campus & Student Experience',
     description:
       'Build connected experiences that make campus life more useful, accessible, and engaging.',
@@ -83,6 +92,11 @@ export const tracks: readonly Track[] = [
   },
   {
     id: 'campus',
+    ideas: [
+      'Automating repetitive campus workflows',
+      'Connecting devices with useful actions',
+      'Making university processes easier to use',
+    ],
     title: 'Intelligent Automation & Digital Transformation',
     description:
       'Bring AI into everyday workflows and turn complex tasks into thoughtful digital solutions.',
@@ -90,12 +104,18 @@ export const tracks: readonly Track[] = [
   },
   {
     id: 'open',
+    ideas: [
+      'Turning research data into useful insights',
+      'Helping people explore patterns in data',
+      'Supporting clearer, evidence-based decisions',
+    ],
     title: 'Data-Driven Research & Intelligent Decision Making',
     description:
       'Connect data with real questions and help people make better decisions.',
     accent: 'rose',
   },
 ]
+export const registrationDeadline = '2026-11-08T23:59:00+08:00'
 export const submissionDeadline = '2026-11-10T23:59:00+08:00'
 export const teamSize = { min: 2, max: 5 } as const
 
@@ -111,7 +131,9 @@ export const milestones: readonly Milestone[] = [
   {
     id: 'briefing',
     date: '3 Nov',
-    dateTime: '2026-11-03',
+    dateTime: '2026-11-03T18:00:00+08:00',
+    time: '6:00–9:00 PM (MYT)',
+    endsAt: '2026-11-03T21:00:00+08:00',
     title: 'Problem statement briefing & Gemini training',
     description: 'Hear the problem statements and learn to build with Gemini.',
     category: 'Workshop',
@@ -119,7 +141,8 @@ export const milestones: readonly Milestone[] = [
   {
     id: 'registration-closes',
     date: '8 Nov',
-    dateTime: '2026-11-08',
+    dateTime: registrationDeadline,
+    time: '11:59 PM (MYT)',
     title: 'Registration closes',
     description: 'Last day to register your team for the hackathon.',
     category: 'Deadline',
@@ -193,7 +216,7 @@ export const faqs: readonly FAQItem[] = [
     id: 'audience',
     question: 'Who is this event for?',
     answer:
-      'GDGOC APU is organising this hackathon for curious builders. Check the official registration form for participation requirements. If you are unsure whether you can join, ask the organisers on Discord before registering.',
+      'This hackathon is organised by APU School of Technology, with GDGOC APU supporting event coordination and execution. Check the official registration form for participation requirements. If you are unsure whether you can join, contact the GDGOC APU team on Discord before registering.',
   },
   {
     id: 'team',
@@ -205,7 +228,7 @@ export const faqs: readonly FAQItem[] = [
     id: 'experience',
     question: 'Do I need AI experience?',
     answer:
-      'The schedule includes a problem statement briefing and Gemini training on 3 November. Check the registration form or ask the organisers about any prerequisites before joining.',
+      'The schedule includes an online problem statement briefing and Gemini training on 3 November 2026, from 6:00 PM to 9:00 PM Malaysia time (MYT). Check the registration form or ask the organisers about any prerequisites before joining.',
   },
   {
     id: 'registration-workspace',
@@ -229,7 +252,7 @@ export const faqs: readonly FAQItem[] = [
     id: 'deadlines',
     question: 'When do registration and submissions close?',
     answer:
-      'Registration closes on 8 November 2026. The published prototype submission deadline is 10 November 2026 at 11:59 PM Malaysia time (MYT). The workspace shows the submission window currently enforced by the organisers.',
+      'Registration closes on 8 November 2026 at 11:59 PM Malaysia time (MYT). The published prototype submission deadline is 10 November 2026 at 11:59 PM MYT. The workspace shows the submission window currently enforced by the organisers.',
   },
 ]
 export const benefits = [

@@ -342,7 +342,7 @@ export function SignInForm({
       </section>
       <aside
         aria-labelledby="portal-guide-title"
-        className="rounded-2xl border border-brand/15 bg-panel-blue/60 p-6 md:p-8"
+        className="portal-guide relative isolate overflow-hidden rounded-2xl border border-[#c9b9e9] bg-[#e6dcfa] p-6 md:p-8"
       >
         <h2
           id="portal-guide-title"

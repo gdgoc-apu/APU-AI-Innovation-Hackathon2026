@@ -8,7 +8,7 @@ export function Hero() {
     <section
       id="about"
       aria-labelledby="event-title"
-      className="relative isolate overflow-hidden"
+      className="poster-surface relative isolate overflow-hidden"
     >
       <div
         aria-hidden="true"
@@ -16,6 +16,8 @@ export function Hero() {
       >
         <div className="hero-wash__blue" />
         <div className="hero-wash__pink" />
+        <div className="hero-wash__yellow" />
+        <div className="hero-wash__green" />
       </div>
       <div
         className={`${container} grid items-start gap-8 pt-5 pb-8 md:pt-6 md:pb-10 lg:grid-cols-[1.15fr_1fr] lg:gap-12`}
@@ -32,8 +34,8 @@ export function Hero() {
             data-hero-title
             className="font-display text-[clamp(2.5rem,5.1vw,5.2rem)] leading-[1.07] font-bold tracking-[-0.04em] text-balance text-ink"
           >
-            APU <span className="text-brand">AI</span> Innovation Hackathon{' '}
-            <span className="text-ink/70">2026</span>
+            APU <span className="text-[#1a56d6]">Cloud</span> Innovation
+            Hackathon <span className="text-[#d93025]">2026</span>
           </h1>
           <p
             data-hero-copy
@@ -69,30 +71,38 @@ export function Hero() {
           data-hero-art
           className="mx-auto w-full max-w-xs sm:max-w-md lg:max-w-lg"
         >
-          <InnovationArtwork />
+          <div
+            className="sculpture-viewport sculpture-viewport--hero"
+            aria-hidden="true"
+          >
+            <InnovationArtwork />
+          </div>
         </div>
       </div>
-      <div data-hero-meta className="border-t border-ink/10 bg-canvas/80">
+      <div data-hero-meta className="border-t border-brand/15 bg-white/70">
         <div
           className={`${container} grid gap-5 py-6 text-sm sm:grid-cols-3 sm:gap-8`}
         >
           <p data-hero-meta-item>
-            <span className="mb-1 block text-xs font-medium tracking-wide text-ink/45 uppercase">
+            <span className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide text-brand uppercase before:size-2 before:rounded-full before:bg-brand">
               When
             </span>
             <span className="font-medium text-ink">{event.date}</span>
           </p>
           <p data-hero-meta-item>
-            <span className="mb-1 block text-xs font-medium tracking-wide text-ink/45 uppercase">
+            <span className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide text-signal-violet uppercase before:size-2 before:rounded-full before:bg-signal-violet">
               Where
             </span>
             <span className="font-medium text-ink">{event.venue}</span>
           </p>
           <p data-hero-meta-item className="sm:text-right">
-            <span className="mb-1 block text-xs font-medium tracking-wide text-ink/45 uppercase">
+            <span className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide text-leaf uppercase before:size-2 before:rounded-full before:bg-leaf sm:justify-end">
               Organised by
             </span>
-            <span className="font-medium text-ink">GDGOC APU</span>
+            <span className="font-medium text-ink">{event.organizer}</span>
+            <span className="mt-2 block text-xs leading-relaxed text-ink/70">
+              Supported by {event.supportingOrganization} for event execution
+            </span>
           </p>
         </div>
       </div>

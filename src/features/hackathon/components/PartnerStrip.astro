@@ -1,0 +1,111 @@
+---
+import { eventPartners } from '../directory'
+import { container } from '../../../components/ui/styles'
+import { BrandLogo } from '../../../components/brand/BrandLogo'
+interface Props {
+  contained?: boolean
+}
+const { contained = false } = Astro.props
+---
+
+<section
+  id="partners"
+  aria-labelledby="partners-title"
+  class={`${contained ? '' : container} border-t border-ink/15 py-10 md:py-14`}
+>
+  <h2 id="partners-title" class="text-2xl font-semibold tracking-tight">
+    Sponsors &amp; partners
+  </h2>
+  <ol
+    aria-label="Event logos in partner order"
+    class="mt-6 grid grid-cols-2 items-start gap-x-6 gap-y-8 lg:grid-cols-4 lg:gap-x-10"
+  >
+    {eventPartners.map((partner) => (
+      <li data-partner={partner.id} class="min-w-0 text-center">
+        <div class="flex h-40 items-center justify-center">
+          {partner.id === 'google-cloud' ? (
+            <div class="flex w-full flex-col items-center gap-4">
+              <img
+                src="/partners/google-cloud-symbol.png"
+                alt=""
+                width="600"
+                height="600"
+                loading="lazy"
+                decoding="async"
+                class="size-20 object-contain"
+              />
+              <img
+                src={partner.image}
+                alt="Google Cloud"
+                width="1110"
+                height="192"
+                loading="lazy"
+                decoding="async"
+                class="h-auto w-full max-w-48 object-contain"
+              />
+            </div>
+          ) : partner.image ? (
+            <div
+              class={
+                partner.id === 'ntt-data'
+                  ? 'flex w-full max-w-64 items-center justify-center rounded-xl bg-[#0033ab] px-4 py-7 sm:px-6'
+                  : 'flex w-full items-center justify-center'
+              }
+            >
+              <img
+                src={partner.image}
+                alt={partner.name}
+                width={partner.width}
+                height={partner.height}
+                loading="lazy"
+                decoding="async"
+                class={`${partner.id === 'nexconnect' ? 'max-h-40 max-w-40' : 'max-h-16 max-w-48'} h-auto w-full object-contain`}
+              />
+            </div>
+          ) : (
+            <div
+              class="partner-chapter"
+              role="img"
+              aria-label="GDG on Campus APU"
+            >
+              <BrandLogo compact />
+            </div>
+          )}
+        </div>
+        {partner.role && (
+          <p class="mt-3 text-xs leading-relaxed text-ink/70">{partner.role}</p>
+        )}
+      </li>
+    ))}
+  </ol>
+</section>
+
+<style>
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    [data-partner] {
+      transition: transform 220ms var(--ease-arrive);
+    }
+    [data-partner]:hover {
+      transform: translateY(-4px);
+    }
+  }
+  .partner-chapter {
+    max-width: 100%;
+  }
+  @media (max-width: 1023px) {
+    .partner-chapter :global(.inline-flex) {
+      max-width: 100%;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .partner-chapter :global(.text-left) {
+      text-align: center;
+    }
+    .partner-chapter :global(.text-lg) {
+      font-size: 16px;
+    }
+    .partner-chapter :global(.text-xs) {
+      font-size: 11px;
+    }
+  }
+</style>

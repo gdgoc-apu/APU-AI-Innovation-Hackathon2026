@@ -1,20 +1,27 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro'
 import { Hero } from '../features/hackathon/sections/Hero'
+import Convergence from '../features/hackathon/sections/Convergence.astro'
 import { Tracks } from '../features/hackathon/sections/Tracks'
-import { Timeline } from '../features/hackathon/sections/Timeline'
+import Timeline from '../features/hackathon/sections/Timeline.astro'
 import { Prizes } from '../features/hackathon/sections/Prizes'
 import { Benefits } from '../features/hackathon/sections/Benefits'
 import { FAQ } from '../features/hackathon/sections/FAQ'
 import { FinalCTA } from '../features/hackathon/sections/FinalCTA'
+import PartnerStrip from '../features/hackathon/components/PartnerStrip.astro'
+import KineticRibbon from '../features/hackathon/components/KineticRibbon.astro'
 ---
 
 <SiteLayout>
   <Hero />
+  <KineticRibbon />
+  <PartnerStrip />
+  <Convergence />
   <Tracks />
   <Timeline />
   <Prizes />
   <Benefits />
   <FAQ />
+  <KineticRibbon reverse />
   <FinalCTA />
 </SiteLayout>

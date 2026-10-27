@@ -11,8 +11,8 @@ The preview is a local developer tool, not a public website route. It binds only
 ## Install on the hosted project
 
 1. Open Supabase → Authentication → Email → Templates (or Email Templates in your dashboard version).
-2. Open **Magic Link**, set the subject to **Sign in to APU AI Innovation Hackathon 2026**, paste the complete contents of `sign-in.html` into the body editor, and save.
-3. Repeat for **Confirm signup**, with subject **Welcome to APU AI Innovation Hackathon 2026 · Confirm your account**. Keep the same body.
+2. Open **Magic Link**, set the subject to **Sign in to APU Cloud Innovation Hackathon 2026**, paste the complete contents of `sign-in.html` into the body editor, and save.
+3. Repeat for **Confirm signup**, with subject **Welcome to APU Cloud Innovation Hackathon 2026 · Confirm your account**. Keep the same body.
 4. Keep `{{ .ConfirmationURL }}` exactly as written. Supabase generates a secure URL appropriate to the email type. Do not substitute `SiteURL` for the button URL, insert a fixed token, or add email click tracking. The portal uses PKCE: request and open the link in the same browser/device.
 5. Set Auth's Site URL to the deployed website's HTTPS **origin without a trailing slash**, for example `https://your-event-domain.example`. The logo uses `{{ .SiteURL }}/apple-touch-icon.png`, the existing chapter symbol from the website. If images are blocked, the text wordmark still identifies the sender. Localhost images cannot load for other recipients; use the deployed website when testing delivery. No authentication token appears in the image URL.
 6. In custom SMTP settings, use sender name **GDG on Campus APU** and an address on a domain you control and have verified with the email provider. Configure SPF/DKIM and the appropriate DMARC policy with that provider. Set a monitored reply-to address if your provider supports it. Never invent a sender address or put SMTP secrets in frontend environment variables.

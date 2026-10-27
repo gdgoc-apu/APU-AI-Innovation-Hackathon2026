@@ -1,4 +1,4 @@
-# APU AI Innovation Hackathon 2026
+# APU Cloud Innovation Hackathon 2026
 
 ## Goal
 
@@ -31,7 +31,7 @@ The primary audience is APU students and prospective participants. The site succ
 
 ## Content assumptions
 
-- Event name: APU AI Innovation Hackathon 2026.
+- Event name: APU Cloud Innovation Hackathon 2026.
 - Organizer: GDGOC APU.
 - Registration CTA uses a replaceable placeholder URL until the real form is supplied.
 - Dates, venue, prize amounts, and track wording are clearly marked as editable event content in the source.

@@ -8,15 +8,15 @@ web
 
 ## Users
 
-APU (Asia Pacific University, Kuala Lumpur) students deciding whether to take part in the APU AI Innovation Hackathon 2026. Their job on the site is to understand what the event is, what it asks of them, and when things happen, then register.
+APU (Asia Pacific University, Kuala Lumpur) students deciding whether to take part in the APU Cloud Innovation Hackathon 2026. Their job on the site is to understand what the event is, what it asks of them, and when things happen, then register.
 
 ## Product Purpose
 
-The public website for the APU AI Innovation Hackathon 2026, organised by GDGOC APU (Google Developer Groups on Campus). It explains the event, its tracks, its schedule, its rules and its people, and sends students to registration. Success means students register.
+The public website for the APU Cloud Innovation Hackathon 2026, organised by APU School of Technology, with event coordination and execution supported by GDGOC APU (Google Developer Groups on Campus). It explains the event, its tracks, its schedule, its rules and its people, and sends students to registration. Success means students register.
 
 ## Positioning
 
-A Google- and Gemini-powered hackathon: GDGOC APU organises it, the schedule includes problem-statement briefing and Gemini training, and the event sits inside the Google developer ecosystem. Theme line: "When Cloud, IoT, and Network Converge".
+A Google- and Gemini-powered hackathon: APU School of Technology organises it, with GDGOC APU supporting execution, the schedule includes problem-statement briefing and Gemini training, and the event sits inside the Google developer ecosystem. Theme line: "When Cloud, IoT, and Network Converge".
 
 ## Operating Context
 
@@ -33,7 +33,7 @@ A Google- and Gemini-powered hackathon: GDGOC APU organises it, the schedule inc
 
 ## Brand Commitments
 
-- Organiser identity: GDGOC APU.
+- Main organiser: APU School of Technology. GDGOC APU supports event coordination and execution.
 - Google brand colours are binding: blue `#4285F4`, red `#EA4335`, yellow `#FBBC05`, green `#34A853`.
 - The master brand asset is `public/favicon.svg`, with PNG, ICO and Apple touch-icon fallbacks that must be updated together.
 

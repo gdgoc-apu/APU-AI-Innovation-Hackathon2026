@@ -4,7 +4,7 @@ Paste the following into Google Forms → Settings → Presentation → Confirma
 
 ---
 
-Thanks for registering for APU AI Innovation Hackathon 2026!
+Thanks for registering for APU Cloud Innovation Hackathon 2026!
 
 Next steps:
 

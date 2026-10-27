@@ -1,57 +1,51 @@
-# APU AI Innovation Hackathon 2026 Briefing Session
+# APU Cloud Innovation Hackathon 2026 Briefing Session
 
-## Short description
+Thinking of joining the APU Cloud Innovation Hackathon 2026? Join GDGOC APU for this online briefing to understand the challenges, learn how to get started with Gemini, and find out what your team needs to submit.
 
-Get ready for the APU AI Innovation Hackathon 2026. Join our online briefing on Bevy for the challenge tracks, Gemini training, team requirements, submission guidance, and Q&A.
+BRIEFING DETAILS
+Date: Tuesday, 3 November 2026
+Time: 6:00 PM to 9:00 PM, Malaysia time (MYT / UTC+8)
+Location: Online through Bevy
 
-## Event description
+The Bevy event window is 5:30 PM to 9:30 PM to allow time for setup and any overrun. The briefing itself starts at 6:00 PM.
 
-Join GDGOC APU for the APU AI Innovation Hackathon 2026 Briefing Session on 3 November 2026, online through Bevy.
+WHAT YOU WILL LEARN
+• What the hackathon is about and how to take part
+• The problem statements and three challenge tracks
+• How to get started with Gemini
+• Team requirements, key dates, and submission steps
+• Answers to your questions during Q&A
 
-Whether you have already registered or are exploring the hackathon, this session will help you understand the challenges and prepare your team's entry.
-
-### What we will cover
-
-- Introduction to the hackathon and its theme: “When Cloud, IoT, and Network Converge”
-- Problem statements and challenge tracks
-- Gemini training to help you get started
-- Team formation, participation requirements, and key dates
-- Prototype and submission guidance
-- Questions and answers with the organisers
-
-### About the hackathon
-
-The APU AI Innovation Hackathon 2026 runs from 26 October to 15 November 2026. Form a team of 2–5 members and build a working prototype addressing one of these tracks:
+ABOUT THE HACKATHON
+Organised by APU School of Technology, with GDGOC APU supporting event coordination and execution, the APU Cloud Innovation Hackathon 2026 runs from 26 October to 17 November 2026. Its theme is “When Cloud, IoT, and Network Converge”. Teams of 2 to 5 members will build a working prototype in one of these tracks:
 
 1. Smart Campus & Student Experience
 2. Intelligent Automation & Digital Transformation
 3. Data-Driven Research & Intelligent Decision Making
 
-### Key dates
+IMPORTANT DATES
+• 3 November, 6:00–9:00 PM MYT: Briefing and Gemini training
+• 8 November, 11:59 PM MYT: Hackathon registration closes
+• 10 November, 11:59 PM MYT: Prototype submission deadline
+• 11 to 14 November: Submission assessment
+• 15 November: Top 5 announcement
 
-- 3 November: Problem statement briefing and Gemini training
-- 8 November: Hackathon registration closes
-- 10 November, 11:59 PM MYT: Prototype submission deadline
-- 11–14 November: Submission assessment
-- 15 November: Top 5 announcement
+HOW TO JOIN
 
-### Register and get ready
+1. RSVP on this Bevy page to attend the online briefing.
+2. To compete in the hackathon, register your team using the official form:
+   https://forms.gle/hUwwa6zvepqhT6fr6
+3. Visit the hackathon website for the full event details, challenge tracks, participation rules, and submission information:
+   https://apu-ai-innovation-hackathon.gdgocapu.com/
 
-**RSVP on this Bevy page to attend the briefing. To enter the hackathon, register your team separately using the official hackathon registration form.**
+A Bevy RSVP reserves your place at the briefing. It does not register your team for the hackathon. Please complete the hackathon registration form separately.
 
-[Register for the hackathon](https://forms.gle/hUwwa6zvepqhT6fr6)
+NEED HELP OR LOOKING FOR TEAMMATES?
+Join our Discord community for questions, teammate coordination, and event updates:
+https://discord.gg/uTMW3YXV3b
 
-Visit the official hackathon website for the full timeline, participation rules, challenge details, and submission instructions. The public website link must be supplied before publication.
+## Organiser notes
 
-[Join the Discord community](https://discord.gg/uTMW3YXV3b) for questions, teammate coordination, and event updates.
+Saved and verified after reload. Bevy event window: 3 November 2026, 5:30 PM to 9:30 PM MYT. Participant briefing: 6 PM to 9 PM. Status: Draft, unpublished.
 
-## Organiser setup notes — do not paste into public description
-
-- Bevy draft created: https://gdg.community.dev/dashboard/gdg-on-campus-asia-pacific-university-of-technology-innovation-kuala-lumpur-malaysia/events/134328/details
-- Event type selected: Free registration with Bevy Virtual Conference.
-- Title was entered and verified in the editor; saving was not verified.
-- Description above has not yet been entered into Bevy.
-- Confirm the start/end time in MYT and set both dates to 3 November 2026. Bevy initially supplied current-date defaults; these must not be published.
-- Obtain the public hackathon website URL and add a direct “Visit the hackathon website” link.
-- Confirm any prize information before adding it: content.ts lists RM6,000, while PRODUCT.md says prizes are unconfirmed.
-- Keep the event unpublished until missing details are resolved and the saved draft is reviewed.
+Draft: https://gdg.community.dev/dashboard/gdg-on-campus-asia-pacific-university-of-technology-innovation-kuala-lumpur-malaysia/events/134328/details/

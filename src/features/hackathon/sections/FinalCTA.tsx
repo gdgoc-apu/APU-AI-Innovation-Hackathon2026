@@ -10,17 +10,17 @@ export function FinalCTA() {
     >
       <div
         data-reveal-item
-        className="relative isolate overflow-hidden rounded-2xl bg-panel-blue/70 px-7 py-12 md:px-14 md:py-16"
+        className="relative isolate overflow-hidden rounded-2xl bg-[radial-gradient(at_0%_0%,#9ec5ff_0%,transparent_46%),radial-gradient(at_100%_0%,#ffe08a_0%,transparent_42%),radial-gradient(at_0%_100%,#9ee0b8_0%,transparent_42%),radial-gradient(at_100%_100%,#ffb4ac_0%,transparent_46%),#fffefa] px-7 py-12 md:px-14 md:py-16"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -bottom-24 -z-10 size-80 rounded-full border-[40px] border-brand/15 sm:size-96"
+          className="pointer-events-none absolute -right-16 -bottom-24 -z-10 size-80 rounded-full border-[40px] border-brand/20 sm:size-96"
         />
         <BrandLogo />
         <h2 id="register-title" className={`${heading} mt-10 max-w-2xl`}>
           Got an idea in your head?
           <br />
-          <span className="text-brand">Let’s build it.</span>
+          <span className="text-[#1a56d6]">Let’s build it.</span>
         </h2>
         <p className="mt-6 mb-8 max-w-lg leading-relaxed text-ink/75">
           Registration is open. Complete the Google Form to join the hackathon —
