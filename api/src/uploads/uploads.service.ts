@@ -11,8 +11,11 @@ import { API_CONFIG, type ApiConfig } from '../config'
 import { asObject } from '../http/body'
 import { CallerLookupError } from '../supabase/caller'
 import {
+  downloadFileName,
+  fileNameFromKey,
   isUploadKind,
   resolveUploadExtension,
+  storedFileName,
   uploadProblem,
   uploadRules,
   type UploadKind,
@@ -66,7 +69,10 @@ export class UploadsService {
       })
 
     const extension = resolveUploadExtension(kind, fileName) ?? ''
-    const key = `${userId}/${randomUUID()}${extension}`
+    // The original name rides along in the key, so a stored file can be named again on a later
+    // visit without a second table to keep in step.
+    const named = storedFileName(fileName, extension)
+    const key = `${userId}/${randomUUID()}${named === '' ? extension : `-${named}`}`
     const url = await this.storage.signUpload({
       bucket: this.config.aws.bucket,
       key: this.objectKey(kind, key),
@@ -79,32 +85,37 @@ export class UploadsService {
     input: unknown,
     userId: string,
     token: string,
-  ): Promise<{ url: string }> {
-    const body = asObject(input)
-    const kind = typeof body.kind === 'string' ? body.kind : ''
-    const key = typeof body.key === 'string' ? body.key : ''
-    if (!isUploadKind(kind) || resolveUploadExtension(kind, key) === null)
-      throw new NotFoundException({
-        code: 'not_found',
-        message: 'That file is not available.',
-      })
-    if (
-      !(await this.checked(() =>
-        this.access.mayRead({ token, userId, kind, key }),
-      ))
-    )
-      throw new ForbiddenException({
-        code: 'forbidden',
-        message: 'You do not have access to that file.',
-      })
+  ): Promise<{ url: string; name: string }> {
+    const { kind, key } = await this.readable(input, userId, token)
+    const name = downloadFileName(kind, key)
     return {
+      name,
       url: await this.storage.signDownload({
         bucket: this.config.aws.bucket,
         key: this.objectKey(kind, key),
         expiresIn: downloadSeconds,
-        fileName: kind === 'deck' ? 'pitch-deck.pdf' : 'resume.pdf',
+        fileName: name,
       }),
     }
+  }
+
+  /** The name and size a stored file has now, so a later visit can name it again. */
+  async info(
+    input: unknown,
+    userId: string,
+    token: string,
+  ): Promise<{ name: string | null; size: number }> {
+    const { kind, key } = await this.readable(input, userId, token)
+    const stored = await this.storage.head(
+      this.config.aws.bucket,
+      this.objectKey(kind, key),
+    )
+    if (stored === null)
+      throw new NotFoundException({
+        code: 'not_found',
+        message: 'That file is not available.',
+      })
+    return { name: fileNameFromKey(key), size: stored.size }
   }
 
   /** Deletes one of the caller's own files, so a replaced file does not linger. */
@@ -130,6 +141,32 @@ export class UploadsService {
   /** Callers and the database hold the key alone; the storage prefix is added at this boundary. */
   private objectKey(kind: UploadKind, key: string): string {
     return `${this.config.aws.prefixes[kind]}/${key}`
+  }
+
+  /** The kind and key of a file the caller may read, refused the same way for every file action. */
+  private async readable(
+    input: unknown,
+    userId: string,
+    token: string,
+  ): Promise<{ kind: UploadKind; key: string }> {
+    const body = asObject(input)
+    const kind = typeof body.kind === 'string' ? body.kind : ''
+    const key = typeof body.key === 'string' ? body.key : ''
+    if (!isUploadKind(kind) || resolveUploadExtension(kind, key) === null)
+      throw new NotFoundException({
+        code: 'not_found',
+        message: 'That file is not available.',
+      })
+    if (
+      !(await this.checked(() =>
+        this.access.mayRead({ token, userId, kind, key }),
+      ))
+    )
+      throw new ForbiddenException({
+        code: 'forbidden',
+        message: 'You do not have access to that file.',
+      })
+    return { kind, key }
   }
 
   /** A lookup the caller's own rows answer; an outage is reported, never read as "no". */

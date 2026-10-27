@@ -34,4 +34,13 @@ export class UploadsController {
   ) {
     return this.uploads.download(body, user.id, token)
   }
+
+  @Post('info')
+  info(
+    @Body() body: unknown,
+    @CurrentUser() user: AuthenticatedUser,
+    @AccessToken() token: string,
+  ) {
+    return this.uploads.info(body, user.id, token)
+  }
 }

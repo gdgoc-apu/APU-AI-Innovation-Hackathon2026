@@ -345,7 +345,10 @@ export class FakeEmailSender implements EmailSender {
 export class FakeStorage implements StoragePort {
   signed: { bucket: string; key: string; contentType: string }[] = []
   objects = new Set<string>()
+  /** Byte counts the bucket reports for objects a test has stored, keyed `bucket/key`. */
+  sizes = new Map<string, number>()
   removed: { bucket: string; key: string }[] = []
+  downloads: { bucket: string; key: string; fileName: string }[] = []
 
   async signUpload(input: {
     bucket: string
@@ -362,12 +365,23 @@ export class FakeStorage implements StoragePort {
     this.removed.push({ bucket, key })
   }
 
+  async head(bucket: string, key: string): Promise<{ size: number } | null> {
+    const stored = `${bucket}/${key}`
+    if (!this.objects.has(stored)) return null
+    return { size: this.sizes.get(stored) ?? 0 }
+  }
+
   async signDownload(input: {
     bucket: string
     key: string
     expiresIn: number
     fileName: string
   }): Promise<string> {
+    this.downloads.push({
+      bucket: input.bucket,
+      key: input.key,
+      fileName: input.fileName,
+    })
     return `https://storage.test/download/${input.bucket}/${input.key}`
   }
 }

@@ -96,6 +96,11 @@ test('the judge app downloads through the route the API exposes', async (t) => {
     '/uploads/download',
     `the judge app downloads from ${JUDGE_ROUTES.download}, but the API serves /uploads/download`,
   )
+  assert.match(
+    read('api/src/uploads/uploads.service.ts'),
+    /Promise<\{ url: string; name: string \}>/,
+    'the judge app saves the deck under the name the download response returns',
+  )
 })
 
 test('the judge app enforces the bounds the API enforces', async (t) => {

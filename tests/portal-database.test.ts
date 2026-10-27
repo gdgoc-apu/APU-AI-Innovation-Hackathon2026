@@ -404,6 +404,7 @@ test('database ownership, organiser access, deadline, finalization, and storage 
     )
     const resumeA = `${captainA}/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.pdf`
     const resumeB = `${captainB}/ffffffff-ffff-4fff-8fff-ffffffffffff.pdf`
+    const namedResume = `${captainB}/ffffffff-ffff-4fff-8fff-ffffffffffff-my-resume.pdf`
 
     await t.test(
       'a resume key is recorded and must belong to the uploader',
@@ -432,6 +433,30 @@ test('database ownership, organiser access, deadline, finalization, and storage 
           [resumeB, captainB],
         )
         assert.equal(own.rows[0]?.resume_path, resumeB)
+      },
+    )
+
+    await t.test(
+      'a resume key may carry the file name but nothing else',
+      async () => {
+        await actAs(captainB)
+        const named = await db.query<{ resume_path: string }>(
+          'update public.portal_profiles set resume_path = $1 where user_id = $2 returning resume_path',
+          [namedResume, captainB],
+        )
+        assert.equal(named.rows[0]?.resume_path, namedResume)
+        for (const refused of [
+          `${captainB}/my-resume.pdf`,
+          `${captainB}/ffffffff-ffff-4fff-8fff-ffffffffffff/../escape.pdf`,
+          `${captainA}/ffffffff-ffff-4fff-8fff-ffffffffffff-my-resume.pdf`,
+        ])
+          await assert.rejects(
+            db.query(
+              'update public.portal_profiles set resume_path = $1 where user_id = $2',
+              [refused, captainB],
+            ),
+            refused,
+          )
       },
     )
   } finally {

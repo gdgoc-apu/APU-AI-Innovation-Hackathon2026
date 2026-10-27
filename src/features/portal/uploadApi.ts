@@ -24,8 +24,26 @@ export function downloadUrl(
   token: string,
   kind: UploadKind,
   key: string,
-): Promise<{ url: string }> {
-  return portalRequest<{ url: string }>('/uploads/download', token, {
+): Promise<{ url: string; name: string }> {
+  return portalRequest<{ url: string; name: string }>(
+    '/uploads/download',
+    token,
+    {
+      method: 'POST',
+      body: JSON.stringify({ kind, key }),
+    },
+  )
+}
+
+/** What a stored file is called and how big it is, so a later visit can name it again. */
+export type UploadInfo = { name: string | null; size: number }
+
+export function uploadInfo(
+  token: string,
+  kind: UploadKind,
+  key: string,
+): Promise<UploadInfo> {
+  return portalRequest<UploadInfo>('/uploads/info', token, {
     method: 'POST',
     body: JSON.stringify({ kind, key }),
   })

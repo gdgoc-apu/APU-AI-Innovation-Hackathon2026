@@ -161,7 +161,7 @@ export function OnboardingForm({
           <PortalDropzone
             token={token}
             kind="resume"
-            savedFile={Boolean(initial?.resumePath) && !dropResume}
+            savedKey={dropResume ? null : (initial?.resumePath ?? null)}
             onUploaded={(key) => {
               discard(uploadedKey)
               setUploadedKey(key)

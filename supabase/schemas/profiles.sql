@@ -8,7 +8,7 @@ create table public.portal_profiles (
   course text not null check (char_length(btrim(course)) between 2 and 120),
   study_year smallint not null check (study_year between 1 and 8),
   whatsapp text not null check (whatsapp ~ '^\+[1-9][0-9]{7,14}$'),
-  resume_path text check (resume_path ~ ('^' || user_id::text || '/[0-9a-f-]{36}\.pdf$')),
+  resume_path text check (resume_path ~ ('^' || user_id::text || '/[0-9a-f-]{36}(-[A-Za-z0-9._-]{1,60})?\.pdf$')),
   consented_at timestamptz not null default statement_timestamp(),
   updated_at timestamptz not null default statement_timestamp()
 );

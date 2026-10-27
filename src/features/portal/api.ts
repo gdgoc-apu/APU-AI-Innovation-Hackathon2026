@@ -92,10 +92,10 @@ export async function downloadDeck(
   token: string,
   fileKey: string,
 ): Promise<void> {
-  const { url } = await downloadUrl(token, 'deck', fileKey)
+  const { url, name } = await downloadUrl(token, 'deck', fileKey)
   const link = document.createElement('a')
   link.href = url
   link.rel = 'noopener'
-  link.download = 'pitch-deck.pdf'
+  link.download = name
   link.click()
 }

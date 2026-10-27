@@ -41,7 +41,7 @@ create table public.submissions (
   summary text not null default '' check (char_length(summary) <= 2000),
   repository_url text not null default '' check (char_length(repository_url) <= 500 and (repository_url = '' or repository_url ~ '^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#][^[:space:]]*)?$')),
   demo_url text not null default '' check (char_length(demo_url) <= 500 and (demo_url = '' or demo_url ~ '^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#][^[:space:]]*)?$')),
-  deck_path text check (deck_path ~ ('^' || owner_id::text || '/[0-9a-f-]{36}\.pdf$')),
+  deck_path text check (deck_path ~ ('^' || owner_id::text || '/[0-9a-f-]{36}(-[A-Za-z0-9._-]{1,60})?\.pdf$')),
   status text not null default 'draft' check (status in ('draft', 'submitted')),
   version integer not null default 1,
   created_at timestamptz not null default statement_timestamp(),

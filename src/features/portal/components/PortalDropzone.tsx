@@ -4,17 +4,18 @@ import AwsS3 from '@uppy/aws-s3'
 import { Dropzone, UppyContextProvider } from '@uppy/react'
 import '@uppy/react/css/style.css'
 import {
+  fileNameFromKey,
   uploadRules,
   type UploadKind,
   type UploadRule,
 } from '../../../../shared/portal/field-rules.ts'
 import { describeError } from '../http'
-import { removeUpload, signUpload } from '../uploadApi'
+import { removeUpload, signUpload, uploadInfo } from '../uploadApi'
 import { Notice, PortalButton } from './PortalUI'
 
 type PendingFile = { fileName: string; size: number; contentType: string }
 
-type Uploaded = { key: string; fileName: string; size: number; fileId: string }
+type Uploaded = { key: string; size: number; fileId: string }
 
 type Failure = {
   message: string
@@ -24,22 +25,28 @@ type Failure = {
     | null
 }
 
-type Current =
-  | { kind: 'session'; fileName: string; size: number; fileId: string }
-  | { kind: 'saved' }
+/** The file the card describes, whether this visit uploaded it or an earlier one did. */
+type Shown = {
+  /** Null for a file stored before object keys carried a name. */
+  fileName: string | null
+  /** Null only for a stored file whose details have not come back yet. */
+  size: number | null
+  /** The queued upload behind this card, so removing or replacing can drop it. */
+  fileId: string | null
+}
 
 export function PortalDropzone({
   token,
   kind,
   note,
-  savedFile = false,
+  savedKey = null,
   onUploaded,
   onRemoved,
 }: {
   token: string
   kind: UploadKind
   note?: string
-  savedFile?: boolean
+  savedKey?: string | null
   onUploaded: (key: string) => Promise<void> | void
   onRemoved?: () => Promise<void> | void
 }) {
@@ -48,18 +55,25 @@ export function PortalDropzone({
   const [percent, setPercent] = useState<number | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [uploaded, setUploaded] = useState<Uploaded | null>(null)
+  const [stored, setStored] = useState<{
+    name: string | null
+    size: number
+  } | null>(null)
   // A stored file opens the drop area only once its card's Replace is pressed.
-  const [accepting, setAccepting] = useState(!savedFile)
-  const current: Current | null = uploaded
+  const [accepting, setAccepting] = useState(savedKey === null)
+  const shown: Shown | null = uploaded
     ? {
-        kind: 'session',
-        fileName: uploaded.fileName,
+        fileName: fileNameFromKey(uploaded.key),
         size: uploaded.size,
         fileId: uploaded.fileId,
       }
-    : savedFile
-      ? { kind: 'saved' }
-      : null
+    : savedKey === null
+      ? null
+      : {
+          fileName: stored?.name ?? null,
+          size: stored?.size ?? null,
+          fileId: null,
+        }
   const record = useRef(onUploaded)
   record.current = onUploaded
   const forget = useRef(onRemoved)
@@ -79,6 +93,25 @@ export function PortalDropzone({
     setFailure(null)
     setUploaded(next)
   }, [])
+
+  // The name and size of a stored file live with the object, so they are asked for once per key.
+  useEffect(() => {
+    if (savedKey === null) {
+      setStored(null)
+      return
+    }
+    let live = true
+    uploadInfo(token, kind, savedKey)
+      .then((info) => {
+        if (live) setStored(info)
+      })
+      .catch(() => {
+        if (live) setStored(null)
+      })
+    return () => {
+      live = false
+    }
+  }, [token, kind, savedKey])
 
   useEffect(() => {
     const pending = new Map<string, PendingFile>()
@@ -130,7 +163,6 @@ export function PortalDropzone({
       }
       void recordUploaded({
         key,
-        fileName: file?.name ?? `${rule.label}${rule.extensions[0] ?? ''}`,
         size: file?.size ?? 0,
         fileId: file?.id ?? '',
       })
@@ -183,10 +215,8 @@ export function PortalDropzone({
   }
 
   function remove() {
-    if (current?.kind === 'session') {
-      uppy?.removeFile(current.fileId)
-      setUploaded(null)
-    }
+    if (uploaded?.fileId) uppy?.removeFile(uploaded.fileId)
+    setUploaded(null)
     setAccepting(true)
     setFailure(null)
     void Promise.resolve(forget.current?.()).catch(() => undefined)
@@ -194,24 +224,24 @@ export function PortalDropzone({
 
   // The card stays until a replacement lands, so a failed swap keeps it.
   function replace() {
-    if (current?.kind === 'session') uppy?.removeFile(current.fileId)
+    if (uploaded?.fileId) uppy?.removeFile(uploaded.fileId)
     setAccepting(true)
     setFailure(null)
   }
 
   return (
     <div className="space-y-2">
-      {current && (
+      {shown && (
         <div className="rounded-xl border border-leaf/20 bg-panel-green p-4">
           <p role="status" className="text-sm font-medium break-all text-ink">
-            {current.kind === 'session'
-              ? `${current.fileName} uploaded.`
-              : `${labelOf(rule)} PDF is on file.`}
+            {shown.fileName === null
+              ? `${labelOf(rule)} PDF is on file.`
+              : `${shown.fileName} uploaded.`}
           </p>
           <p className="mt-1 text-sm text-ink/70">
-            {current.kind === 'session'
-              ? `${labelOf(rule)} PDF · ${describeSize(current.size)}`
-              : 'Saved earlier · size unknown'}
+            {shown.size === null
+              ? 'Saved earlier · size unknown'
+              : `${labelOf(rule)} PDF · ${describeSize(shown.size)}`}
           </p>
           {!accepting && (
             <div className="mt-3 flex flex-wrap gap-2">

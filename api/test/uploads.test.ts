@@ -69,13 +69,16 @@ test('uploads are one-shot signed targets that belong to one caller', async (t) 
     await t.test('a valid deck is signed under the caller prefix', async () => {
       const response = await post('/v1/uploads/sign', {
         kind: 'deck',
-        fileName: 'Deck.PDF',
+        fileName: 'My Deck (final).PDF',
         contentType: 'application/pdf',
         size: 2 * 1024 * 1024,
       })
       assert.equal(response.status, 201)
       assert.ok(response.body.key.startsWith(`${USER_ID}/`))
-      assert.ok(response.body.key.endsWith('.pdf'))
+      assert.ok(
+        response.body.key.endsWith('-My-Deck-final.pdf'),
+        'the original name rides along in the key so a later visit can name the file again',
+      )
       assert.match(response.body.url, /storage\.test\/upload/)
       key = response.body.key
       assert.equal(doubles.storage.signed.length, 1)
@@ -116,6 +119,24 @@ test('uploads are one-shot signed targets that belong to one caller', async (t) 
       },
     )
 
+    await t.test(
+      'a name that could climb out of the caller folder is flattened',
+      async () => {
+        const response = await post('/v1/uploads/sign', {
+          kind: 'resume',
+          fileName: '../../etc/pass wd.pdf',
+          contentType: 'application/pdf',
+          size: 2048,
+        })
+        assert.equal(response.status, 201)
+        assert.ok(
+          response.body.key.endsWith('-etc-pass-wd.pdf'),
+          'a name can never climb out of the caller folder',
+        )
+        assert.equal(response.body.key.split('/').length, 2)
+      },
+    )
+
     await t.test('a caller downloads their own file', async () => {
       const response = await post('/v1/uploads/download', {
         kind: 'deck',
@@ -126,7 +147,29 @@ test('uploads are one-shot signed targets that belong to one caller', async (t) 
         response.body.url,
         /storage\.test\/download\/test-bucket\/decks\//,
       )
+      assert.equal(
+        doubles.storage.downloads.at(-1)?.fileName,
+        'My-Deck-final.pdf',
+      )
+      assert.equal(response.body.name, 'My-Deck-final.pdf')
     })
+
+    await t.test(
+      'a key stored before names were kept downloads under the default name',
+      async () => {
+        const legacy = `${USER_ID}/11111111-1111-4111-8111-111111111111.pdf`
+        const response = await post('/v1/uploads/download', {
+          kind: 'deck',
+          key: legacy,
+        })
+        assert.equal(response.status, 201)
+        assert.equal(
+          doubles.storage.downloads.at(-1)?.fileName,
+          'pitch-deck.pdf',
+        )
+        assert.equal(response.body.name, 'pitch-deck.pdf')
+      },
+    )
 
     await t.test('another participant cannot download it', async () => {
       const response = await post(
@@ -215,6 +258,69 @@ test('uploads are one-shot signed targets that belong to one caller', async (t) 
           .send({ kind: 'resume', key: resumeKey })
         assert.equal(resume.status, 403)
         doubles.access.submittedDecks.delete(deckKey)
+      },
+    )
+
+    await t.test(
+      'a stored file reports the name and size it was saved with',
+      async () => {
+        doubles.storage.objects.add(`test-bucket/decks/${key}`)
+        doubles.storage.sizes.set(`test-bucket/decks/${key}`, 2_048_000)
+        const response = await post('/v1/uploads/info', {
+          kind: 'deck',
+          key,
+        })
+        assert.equal(response.status, 201)
+        assert.deepEqual(response.body, {
+          name: 'My-Deck-final.pdf',
+          size: 2_048_000,
+        })
+      },
+    )
+
+    await t.test('another participant cannot read its details', async () => {
+      const response = await post(
+        '/v1/uploads/info',
+        { kind: 'deck', key },
+        sessionToken(OTHER_USER_ID),
+      )
+      assert.equal(response.status, 403)
+      assert.equal(response.body.code, 'forbidden')
+    })
+
+    await t.test(
+      'a key stored before names were kept still reports its size',
+      async () => {
+        const legacy = `${USER_ID}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.pdf`
+        doubles.storage.objects.add(`test-bucket/decks/${legacy}`)
+        doubles.storage.sizes.set(`test-bucket/decks/${legacy}`, 1024)
+        const response = await post('/v1/uploads/info', {
+          kind: 'deck',
+          key: legacy,
+        })
+        assert.equal(response.status, 201)
+        assert.deepEqual(response.body, { name: null, size: 1024 })
+      },
+    )
+
+    await t.test(
+      'an object the bucket no longer holds is not found',
+      async () => {
+        doubles.storage.objects.delete(`test-bucket/decks/${key}`)
+        const response = await post('/v1/uploads/info', { kind: 'deck', key })
+        assert.equal(response.status, 404)
+        assert.equal(response.body.code, 'not_found')
+      },
+    )
+
+    await t.test(
+      'a key that is not an accepted type has no details',
+      async () => {
+        const response = await post('/v1/uploads/info', {
+          kind: 'deck',
+          key: `${USER_ID}/notes.txt`,
+        })
+        assert.equal(response.status, 404)
       },
     )
 

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
   type S3ClientConfig,
@@ -20,6 +21,8 @@ export interface StoragePort {
     contentType: string
   }): Promise<string>
   deleteObject(bucket: string, key: string): Promise<void>
+  /** The size of a stored object, or null when the bucket no longer holds it. */
+  head(bucket: string, key: string): Promise<{ size: number } | null>
   signDownload(input: {
     bucket: string
     key: string
@@ -29,6 +32,16 @@ export interface StoragePort {
 }
 
 const uploadUrlSeconds = 15 * 60
+
+/** HeadObject reports an absent key as a 404, which is an answer rather than an outage. */
+function isMissing(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { $metadata?: { httpStatusCode?: number } }).$metadata
+      ?.httpStatusCode === 404
+  )
+}
 
 /**
  * Client settings for the S3 bucket. An assume-role setup supplies expiring credentials, so the
@@ -88,6 +101,18 @@ export class S3Storage implements StoragePort {
     await this.client.send(
       new DeleteObjectCommand({ Bucket: bucket, Key: key }),
     )
+  }
+
+  async head(bucket: string, key: string): Promise<{ size: number } | null> {
+    try {
+      const stored = await this.client.send(
+        new HeadObjectCommand({ Bucket: bucket, Key: key }),
+      )
+      return { size: stored.ContentLength ?? 0 }
+    } catch (error) {
+      if (isMissing(error)) return null
+      throw error
+    }
   }
 
   async signDownload(input: {

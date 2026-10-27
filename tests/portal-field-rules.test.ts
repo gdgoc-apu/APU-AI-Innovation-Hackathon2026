@@ -2,12 +2,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   PORTAL_PDF,
+  downloadFileName,
   isProblemStatementId,
   isUploadKind,
+  fileNameFromKey,
   pdfFileProblem,
   problemStatements,
   profileRules,
   resolveUploadExtension,
+  storedFileName,
   uploadProblem,
   uploadRules,
   videoLinkProblem,
@@ -147,6 +150,50 @@ test('a file is judged against its own kind, not against the PDF rules', () => {
     uploadProblem('everything', { name: 'a.pdf', size: 1 }),
     'unknown-kind',
   )
+})
+
+test('an object key carries the original file name', () => {
+  assert.equal(
+    storedFileName('My Resume (final).pdf', '.pdf'),
+    'My-Resume-final.pdf',
+  )
+  assert.equal(storedFileName('cv.pdf', '.pdf'), 'cv.pdf')
+  assert.equal(
+    storedFileName('../../etc/passwd.pdf', '.pdf'),
+    'etc-passwd.pdf',
+    'a name can never climb out of its own folder',
+  )
+  assert.equal(storedFileName('   .pdf', '.pdf'), '', 'nothing usable is kept')
+  assert.equal(
+    storedFileName(`${'a'.repeat(200)}.pdf`, '.pdf').length,
+    64,
+    'a key stays short: 60 characters of stem plus the extension',
+  )
+  assert.equal(storedFileName('CV.PDF', '.pdf'), 'CV.pdf')
+})
+
+test('the name a key carries is read back, or reported absent', () => {
+  const id = '3f2a1b90-0000-4000-8000-abcdefabcdef'
+  assert.equal(
+    fileNameFromKey(`user-id/${id}-My-Resume-final.pdf`),
+    'My-Resume-final.pdf',
+  )
+  assert.equal(
+    fileNameFromKey(`user-id/${id}.pdf`),
+    null,
+    'a key stored before names were kept reports no name',
+  )
+  assert.equal(fileNameFromKey('not-a-key.pdf'), null)
+})
+
+test('a download takes the name the key carries, else the kind default', () => {
+  const id = '3f2a1b90-0000-4000-8000-abcdefabcdef'
+  assert.equal(
+    downloadFileName('deck', `user-id/${id}-My-Deck-final.pdf`),
+    'My-Deck-final.pdf',
+  )
+  assert.equal(downloadFileName('deck', `user-id/${id}.pdf`), 'pitch-deck.pdf')
+  assert.equal(downloadFileName('resume', `user-id/${id}.pdf`), 'resume.pdf')
 })
 
 test('a demo video is a YouTube or Google Drive link, not a file', () => {

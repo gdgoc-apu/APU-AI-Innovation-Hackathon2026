@@ -399,7 +399,7 @@ export function SubmissionForm({
                 token={token}
                 kind="deck"
                 note="PDF only, up to 10 MB."
-                savedFile={Boolean(saved?.deck_path)}
+                savedKey={saved?.deck_path ?? null}
                 onUploaded={recordDeck}
               />
             ) : null}

@@ -108,6 +108,8 @@ export interface UploadRule {
   extensions: readonly string[]
   mimeTypes: readonly string[]
   maxBytes: number
+  /** The name a download falls back to when the key carries none. */
+  defaultFileName: string
 }
 
 export const uploadRules: Record<UploadKind, UploadRule> = {
@@ -116,12 +118,14 @@ export const uploadRules: Record<UploadKind, UploadRule> = {
     extensions: [PORTAL_PDF.extension],
     mimeTypes: [PORTAL_PDF.mimeType],
     maxBytes: PORTAL_PDF.maxBytes,
+    defaultFileName: 'pitch-deck.pdf',
   },
   resume: {
     label: 'resume',
     extensions: [PORTAL_PDF.extension],
     mimeTypes: [PORTAL_PDF.mimeType],
     maxBytes: PORTAL_PDF.maxBytes,
+    defaultFileName: 'resume.pdf',
   },
 }
 
@@ -145,6 +149,40 @@ export function resolveUploadExtension(
       lower.endsWith(extension),
     ) ?? null
   )
+}
+
+/** Longest readable stem an object key carries, keeping a key short and scannable. */
+const keyStemLength = 60
+
+/**
+ * The readable tail an object key gains after its identifier: the original stem reduced to
+ * path-safe characters plus the extension the kind accepts. Empty when the name has no usable
+ * characters left, so the key falls back to its identifier alone.
+ */
+export function storedFileName(fileName: string, extension: string): string {
+  const stem = fileName.toLowerCase().endsWith(extension)
+    ? fileName.slice(0, fileName.length - extension.length)
+    : fileName
+  const safe = stem
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .slice(0, keyStemLength)
+    .replace(/^[._-]+|[._-]+$/g, '')
+  return safe === '' ? '' : `${safe}${extension}`
+}
+
+/**
+ * The readable name an object key carries, or null when the key holds its identifier alone, as
+ * files stored before names were kept do.
+ */
+export function fileNameFromKey(key: string): string | null {
+  const tail = /\/[0-9a-f-]{36}-([^/]+)$/.exec(key)
+  return tail?.[1] ?? null
+}
+
+/** The name a downloaded file is saved under: the one the key carries, else the kind's default. */
+export function downloadFileName(kind: UploadKind, key: string): string {
+  return fileNameFromKey(key) ?? uploadRules[kind].defaultFileName
 }
 
 export function uploadProblem(

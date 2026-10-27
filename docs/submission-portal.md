@@ -78,6 +78,8 @@ It cannot delete the buckets: Supabase refuses direct deletes from `storage.obje
 
 Then run **`supabase/schemas/score-precision.sql` once**, last of all. It widens `submission_comments.score` from a whole number to two decimals, keeping the existing 1–10 check in force. Running it after `judges.sql` matters because that file creates the column.
 
+Then run **`supabase/schemas/upload-names.sql` once**. Uploads keep the file's own name inside the object key, so `deck_path` and `resume_path` may carry a readable tail after the identifier; this file widens both checks to allow it. Keys stored before it stay valid, and `uploads/info` reports no name for them.
+
 Run it only after the API is configured with its S3 buckets. Running it earlier leaves uploads with nowhere to go; running it later leaves two working file paths.
 
 The upgrade adds teams and membership, backfills one team for every existing submission owner, and preserves existing submission IDs, ownership, status, and file paths. Roster names come from each participant's own details, which the portal stores but does not verify. Team names are set on creation; leader transfer, renaming, removal by a leader, and team deletion are not implemented. Contact organisers to correct a locked roster or account issue. Team size/eligibility rules need confirmed event rules before enforcing limits.
