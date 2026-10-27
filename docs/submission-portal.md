@@ -17,8 +17,8 @@ For an event with 100–300 registered users, begin with a static host such as C
 ## Implemented workflow
 
 - `/portal/`: individual Google/email accounts, team creation and invite links, a shared roster and saved project, one leader-managed entry per team, private PDF up to 10 MB, and a locked final receipt.
-- `/portal/review/`: the same authentication, organiser-only review, status filtering, pagination, PDF downloads, and a database-controlled submission window/deadline.
-- Judging happens in a **separate app** that lives in another repository, not on this site. Authorised judge accounts open submitted projects, download decks, and leave one private note with an optional score (1–10, kept to two decimals) per project. Teams cannot read judge notes. Organisers can read all of them in review.
+- Organiser review lives in the **staff app** described below, not on this site: entries with status filtering and pagination, PDF downloads, judge notes, a registrations CSV export, and a database-controlled submission window/deadline.
+- The staff app is its own repository and deployable. It asks the API which roles the signed-in account holds (`GET /v1/me`, answered from `portal_organizers` and `portal_judges`), then shows the organiser surface, the judging surface, or both. Authorised judge accounts open submitted projects, download decks, and leave one private note with an optional score (1–10, kept to two decimals) per project. Teams cannot read judge notes; organisers can read all of them.
 - Final entries cannot be edited or deleted by captains. Organisers can review entries but cannot modify a captain’s project through the frontend.
 - Draft saves use a version check to detect stale tabs. Completed draft saves are retained if a later upload or final-submit step fails.
 - Replacements create immutable PDF object paths; the old unlinked draft file is then removed. Final files cannot be overwritten. Failed or interrupted uploads may leave unlinked objects for an organiser to clean up after the event.
@@ -68,7 +68,7 @@ After `teams.sql`, review and run **`supabase/schemas/judges.sql` once**. Then p
 insert into public.portal_judges (user_id) values ('JUDGE-USER-UUID');
 ```
 
-Judges sign in at `/portal/judge/`. Do not put judge status in Auth user metadata; the `portal_judges` table is the authorization source.
+Judges and organisers sign in to the staff app, which is a separate repository and not part of this site. Do not put judge status in Auth user metadata; the `portal_judges` and `portal_organizers` tables are the authorization source, and the app reads them through `GET /v1/me`.
 
 ### Retire Supabase Storage
 
@@ -119,7 +119,7 @@ The portal's **Continue with Google** button uses Supabase OAuth and the existin
 
 6. In Supabase → Authentication → Sign In / Providers → Google, enable Google and enter the OAuth Client ID and Client Secret. Save them there; never add the client secret to `.env` public variables, frontend code, Git, or chat.
 7. Configure Supabase's website return URLs listed below. These are different from Google's Supabase callback URI.
-8. Rehearse sign-in from `/portal/` and `/portal/review/`, cancel at Google and check recovery, sign out and return, then verify the same account can access its saved draft. Use a consistent captain account; changing to a different email/account can create a different user with a separate entry.
+8. Rehearse sign-in from `/portal/`, cancel at Google and check recovery, sign out and return, then verify the same account can access its saved draft. Use a consistent captain account; changing to a different email/account can create a different user with a separate entry. Rehearse the staff app from its own origin separately.
 
 Google provider configuration requires project-owner dashboard access. The public Supabase publishable key cannot configure OAuth credentials. See [Supabase's Google setup guide](https://supabase.com/docs/guides/auth/social-login/auth-google).
 
@@ -129,14 +129,13 @@ Enable email sign-in. Set Auth's Site URL to the public site's HTTPS origin. Add
 
 ```text
 https://YOUR-DOMAIN/portal/
-https://YOUR-DOMAIN/portal/review/
-https://YOUR-DOMAIN/portal/judge/
 http://localhost:4321/portal/
-http://localhost:4321/portal/judge/
-http://localhost:4321/portal/review/
 http://127.0.0.1:4321/portal/
-http://127.0.0.1:4321/portal/review/
+https://STAFF-APP-DOMAIN/
+http://localhost:5173/
 ```
+
+The staff app is a separate origin, so it needs two things beyond this list: its origin in Supabase's redirect allowlist above, and its origin in the API's `FRONTEND_ORIGIN` so its requests pass CORS. Local development serves it on `http://localhost:5173`.
 
 Use your actual production domain; remove local redirects from production when no longer needed. The branded `supabase/templates/sign-in.html` body is rendered by the API, not pasted into the dashboard: enable the Send Email Hook as described in `supabase/templates/README.md` so both Magic Link and Confirm signup send it. PKCE is enabled: the link must be opened in the same browser/device where it was requested. The client exchanges the callback code and removes it from the address bar.
 
@@ -174,13 +173,15 @@ values ('REPLACE-WITH-AN-EXISTING-AUTH-USER-UUID');
 
 Only a trusted database owner can grant this membership. Do not grant organiser access based on an email address typed into the interface or `user_metadata`.
 
-The organiser can then sign in at `/portal/review/`, set the deadline in Malaysia time, and enable submissions. By default, submissions are closed, and no fake event deadline is supplied. A future deadline is required for the window to accept writes. The database clock, not a participant’s browser clock, decides whether a write is allowed.
+The organiser can then sign in to the staff app, set the deadline in Malaysia time, and enable submissions. By default, submissions are closed, and no fake event deadline is supplied. A future deadline is required for the window to accept writes. The database clock, not a participant’s browser clock, decides whether a write is allowed.
 
 ## 5. Deploy
 
 Deploy the Git repository to a static hosting provider. Use the Node version required by `package.json`, install with `npm ci`, build with `npm run build`, and publish `dist/`. All routes are pre-rendered; only the header and portal islands need browser JavaScript. No Astro server adapter is needed for this implementation. A static page being reachable does not expose private data: Supabase auth and RLS guard every data request.
 
-The API is a second deployable. Build it with `npm run build:api` and start it with `npm run start:api`, or run the Dockerfile in `api/`. It needs the server-only variables documented in `.env.example`: the same `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_PUBLISHABLE_KEY` the site uses, an optional `SUPABASE_JWT_SECRET` (leave empty to verify tokens against the project's JWKS), `AWS_REGION`, `S3_BUCKET` with `S3_PREFIX_DECKS` and `S3_PREFIX_RESUMES`, either `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` or an instance/task role, `REDIS_URL`, `PORT`, and `FRONTEND_ORIGIN` for CORS. `SEND_EMAIL_HOOK_SECRET` is required and the API refuses to start without it; `EMAIL_TEMPLATE_PATH` is optional and only needed if the template is mounted somewhere other than the image's copy. The Mailgun variables are optional as a group: set all three of `MAILGUN_API_KEY`, `MAILGUN_DOMAIN` and `MAILGUN_FROM` to send real email, or none of them to log sign-in links instead. `REDIS_URL` backs two things: the queue that locks a final entry, and the delivery of sign-in email. Redis is therefore on the sign-in path — without it the API answers the Supabase hook with an unavailable error and no link is sent — and each email job is retried once before that failure is reported. Point the site at the API with `PUBLIC_PORTAL_API_URL`.
+The API is a second deployable. Build it with `npm run build:api` and start it with `npm run start:api`, or run the Dockerfile in `api/`. It needs the server-only variables documented in `.env.example`: the same `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_PUBLISHABLE_KEY` the site uses, an optional `SUPABASE_JWT_SECRET` (leave empty to verify tokens against the project's JWKS), `AWS_REGION`, `S3_BUCKET` with `S3_PREFIX_DECKS` and `S3_PREFIX_RESUMES`, either `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` or an instance/task role, `REDIS_URL`, `PORT`, and `FRONTEND_ORIGIN` for CORS. `SEND_EMAIL_HOOK_SECRET` is required and the API refuses to start without it; `EMAIL_TEMPLATE_PATH` is optional and only needed if the template is mounted somewhere other than the image's copy. The Mailgun variables are optional as a group: set all three of `MAILGUN_API_KEY`, `MAILGUN_DOMAIN` and `MAILGUN_FROM` to send real email, or none of them to log sign-in links instead. `REDIS_URL` backs two things: the queue that locks a final entry, and the delivery of sign-in email. Redis is therefore on the sign-in path — without it the API answers the Supabase hook with an unavailable error and no link is sent — and each email job is retried once before that failure is reported. Point the site at the API with `PUBLIC_PORTAL_API_URL`, including the version prefix
+(`https://api.example.com/v1`): every request path the portal builds is relative to it, so a bare origin
+doubles or drops the `/v1` segment.
 
 Set both public Supabase environment variables, add the final domain to Auth's redirect allowlist, and rebuild after environment changes.
 

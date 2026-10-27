@@ -13,7 +13,7 @@ export function signUpload(
     contentType: string
   },
 ): Promise<SignedUpload> {
-  return portalRequest<SignedUpload>('/v1/uploads/sign', token, {
+  return portalRequest<SignedUpload>('/uploads/sign', token, {
     method: 'POST',
     body: JSON.stringify(input),
   })
@@ -25,7 +25,7 @@ export function downloadUrl(
   kind: UploadKind,
   key: string,
 ): Promise<{ url: string }> {
-  return portalRequest<{ url: string }>('/v1/uploads/download', token, {
+  return portalRequest<{ url: string }>('/uploads/download', token, {
     method: 'POST',
     body: JSON.stringify({ kind, key }),
   })
@@ -37,7 +37,7 @@ export function removeUpload(
   kind: UploadKind,
   key: string,
 ): Promise<void> {
-  return portalRequest<void>('/v1/uploads/remove', token, {
+  return portalRequest<void>('/uploads/remove', token, {
     method: 'POST',
     body: JSON.stringify({ kind, key }),
   })

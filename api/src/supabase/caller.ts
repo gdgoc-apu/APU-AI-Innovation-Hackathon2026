@@ -18,8 +18,27 @@ export async function isOrganiser(
   userId: string,
   failure: (message: string) => Error,
 ): Promise<boolean> {
+  return hasListing(client, 'portal_organizers', userId, failure)
+}
+
+/** Whether the caller's own rows list them as a judge. */
+export async function isJudge(
+  client: SupabaseClient,
+  userId: string,
+  failure: (message: string) => Error,
+): Promise<boolean> {
+  return hasListing(client, 'portal_judges', userId, failure)
+}
+
+/** Reads one role table for the caller's own row, so RLS decides what is visible. */
+async function hasListing(
+  client: SupabaseClient,
+  table: 'portal_organizers' | 'portal_judges',
+  userId: string,
+  failure: (message: string) => Error,
+): Promise<boolean> {
   const result = await client
-    .from('portal_organizers')
+    .from(table)
     .select('user_id')
     .eq('user_id', userId)
     .maybeSingle()

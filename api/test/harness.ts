@@ -36,6 +36,7 @@ import {
   ReviewStoreError,
   type ReviewStore,
 } from '../src/review/review-store'
+import { ROLES_STORE } from '../src/account/roles-store'
 import type { JudgeProject, JudgeReview, ReviewInput } from '../src/judge/judge'
 import {
   JUDGE_STORE,
@@ -196,6 +197,15 @@ export async function buildApp(
     .useValue(review)
     .overrideProvider(JUDGE_STORE)
     .useValue(judge)
+    // Roles are read from the same doubles the review and judge stores use, so a test marks a
+    // user once and both the role answer and the store guards agree.
+    .overrideProvider(ROLES_STORE)
+    .useValue({
+      read: async (_token: string, userId: string) => ({
+        organizer: review.organiserIds.has(userId),
+        judge: judge.judgeIds.has(userId),
+      }),
+    })
     .overrideProvider(MAILGUN_CLIENT)
     .useValue(email.provider)
     .overrideProvider(EMAIL_QUEUE)

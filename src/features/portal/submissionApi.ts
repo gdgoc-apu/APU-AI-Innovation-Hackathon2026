@@ -6,7 +6,7 @@ export function readEntry(
   token: string,
 ): Promise<{ submission: Submission | null }> {
   return portalRequest<{ submission: Submission | null }>(
-    '/v1/submissions/current',
+    '/submissions/current',
     token,
   )
 }
@@ -17,7 +17,7 @@ export function saveEntry(
   draft: SubmissionDraft,
   version: number | null,
 ): Promise<{ submission: Submission }> {
-  return portalRequest<{ submission: Submission }>('/v1/submissions', token, {
+  return portalRequest<{ submission: Submission }>('/submissions', token, {
     method: 'PUT',
     body: JSON.stringify({ ...draft, version }),
   })
@@ -28,9 +28,8 @@ export function attachDeck(
   token: string,
   key: string,
 ): Promise<{ submission: Submission }> {
-  return portalRequest<{ submission: Submission }>(
-    '/v1/submissions/deck',
-    token,
-    { method: 'POST', body: JSON.stringify({ key }) },
-  )
+  return portalRequest<{ submission: Submission }>('/submissions/deck', token, {
+    method: 'POST',
+    body: JSON.stringify({ key }),
+  })
 }

@@ -12,9 +12,9 @@ import { join } from 'node:path'
 const root = join(import.meta.dirname, '..')
 const read = (path: string) => readFileSync(join(root, path), 'utf8')
 
-const contractFile = join(root, 'judge-app/src/lib/contract.ts')
+const contractFile = join(root, '..', 'Judge-Portal/src/lib/contract.ts')
 const missing = [
-  'the judging workspace is a separate repository, so there is no contract copy here to compare',
+  'the staff workspace lives in its own repository; check it out at ../Judge-Portal to compare its contract copy',
 ] as const
 
 type Contract = {
@@ -30,6 +30,12 @@ type Contract = {
     scoreMin: number
     scoreMax: number
     scoreDecimals: number
+  }
+  ME_ROUTE: string
+  REVIEW_ROUTES: {
+    entries: string
+    registrations: string
+    window: string
   }
 }
 
@@ -47,7 +53,7 @@ test('the judge app calls routes the API actually serves', async (t) => {
     prefix,
     'judge.controller.ts no longer declares a controller prefix',
   )
-  const base = `/v1/${prefix[1]}`
+  const base = `/${prefix[1]}`
 
   for (const [method, path] of [
     ['Get', 'projects'],
@@ -87,8 +93,8 @@ test('the judge app downloads through the route the API exposes', async (t) => {
   )
   assert.equal(
     JUDGE_ROUTES.download,
-    '/v1/uploads/download',
-    `the judge app downloads from ${JUDGE_ROUTES.download}, but the API serves /v1/uploads/download`,
+    '/uploads/download',
+    `the judge app downloads from ${JUDGE_ROUTES.download}, but the API serves /uploads/download`,
   )
 })
 
@@ -140,15 +146,83 @@ test('every field the judge app reads is still a submission column', async (t) =
   )
 })
 
+test('the staff app calls the review and role routes the API serves', async (t) => {
+  if (!existsSync(contractFile)) return t.skip(missing[0])
+  const { ME_ROUTE, REVIEW_ROUTES } = await contract()
+
+  const controller = read('api/src/review/review.controller.ts')
+  const prefix = /@Controller\('([^']+)'\)/.exec(controller)
+  assert.ok(
+    prefix,
+    'review.controller.ts no longer declares a controller prefix',
+  )
+  const base = `/${prefix[1]}`
+
+  for (const [method, path] of [
+    ['Get', 'entries'],
+    ['Get', 'registrations'],
+    ['Get', 'window'],
+    ['Put', 'window'],
+  ] as const)
+    assert.ok(
+      controller.includes(`@${method}('${path}')`),
+      `review.controller.ts no longer declares @${method}('${path}')`,
+    )
+
+  assert.equal(
+    REVIEW_ROUTES.entries,
+    `${base}/entries`,
+    `the staff app asks for ${REVIEW_ROUTES.entries} but the API serves ${base}/entries`,
+  )
+  assert.equal(
+    REVIEW_ROUTES.registrations,
+    `${base}/registrations`,
+    `the staff app asks for ${REVIEW_ROUTES.registrations} but the API serves ${base}/registrations`,
+  )
+  assert.equal(
+    REVIEW_ROUTES.window,
+    `${base}/window`,
+    `the staff app asks for ${REVIEW_ROUTES.window} but the API serves ${base}/window`,
+  )
+
+  const account = read('api/src/account/account.controller.ts')
+  assert.ok(
+    account.includes("@Get('me')"),
+    'account.controller.ts no longer exposes GET me',
+  )
+  assert.equal(
+    ME_ROUTE,
+    '/me',
+    `the staff app asks for ${ME_ROUTE} but the API serves /me`,
+  )
+})
+
 test('this repository keeps no second judging UI', () => {
   for (const retired of [
     'src/pages/portal/judge.astro',
     'src/features/portal/components/JudgeDashboard.tsx',
     'src/features/portal/judgeApi.ts',
+    'src/pages/portal/review.astro',
+    'src/features/portal/components/OrganizerDashboard.tsx',
+    'src/features/portal/reviewApi.ts',
   ])
     assert.equal(
       existsSync(join(root, retired)),
       false,
       `${retired} is back; the judging workspace lives in its own repository and must not be duplicated here`,
     )
+})
+
+test('the client base URL and the API version prefix still meet', () => {
+  const app = read('api/src/app.ts')
+  assert.match(
+    app,
+    /setGlobalPrefix\('v1'/,
+    'the API no longer serves under /v1, so the configured base URL and these paths no longer meet',
+  )
+  const client = read('src/features/portal/http.ts')
+  assert.ok(
+    !/['"`]\/v1\//.test(client),
+    'http.ts added a /v1 to a path again; the configured base already carries it',
+  )
 })

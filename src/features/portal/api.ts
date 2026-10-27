@@ -1,5 +1,5 @@
 import type { PortalClient } from './client'
-import type { Submission, SubmissionComment, SubmissionDraft } from './types'
+import type { Submission, SubmissionDraft } from './types'
 import { readEntry, saveEntry } from './submissionApi'
 import { downloadUrl } from './uploadApi'
 import { validateDraft } from './validation'
@@ -29,36 +29,22 @@ export async function loadWorkspace(
   userId: string,
   token: string,
 ) {
-  const [settings, membership, organizer, judge, entry] = await Promise.all([
+  const [settings, membership, entry] = await Promise.all([
     client.from('portal_settings').select('*').eq('id', true).single(),
     client
       .from('portal_team_members')
       .select('*')
       .eq('user_id', userId)
       .maybeSingle(),
-    client
-      .from('portal_organizers')
-      .select('user_id')
-      .eq('user_id', userId)
-      .maybeSingle(),
-    client
-      .from('portal_judges')
-      .select('user_id')
-      .eq('user_id', userId)
-      .maybeSingle(),
     readEntry(token),
   ])
   if (settings.error) throw settings.error
   if (membership.error) throw membership.error
-  if (organizer.error) throw organizer.error
-  if (judge.error) throw judge.error
   const teamId = membership.data?.team_id
   if (!teamId)
     return {
       settings: settings.data,
       submission: null,
-      isOrganizer: !!organizer.data,
-      isJudge: !!judge.data,
       team: null,
       members: [],
     }
@@ -83,8 +69,6 @@ export async function loadWorkspace(
   return {
     settings: settings.data,
     submission: entry.submission,
-    isOrganizer: !!organizer.data,
-    isJudge: !!judge.data,
     team: team.data,
     members: members.data.map((member) => ({
       ...member,
@@ -114,17 +98,4 @@ export async function downloadDeck(
   link.rel = 'noopener'
   link.download = 'pitch-deck.pdf'
   link.click()
-}
-
-export async function listComments(
-  client: PortalClient,
-  submissionId: string,
-): Promise<SubmissionComment[]> {
-  const result = await client
-    .from('submission_comments')
-    .select('*')
-    .eq('submission_id', submissionId)
-    .order('created_at', { ascending: true })
-  if (result.error) throw result.error
-  return result.data
 }

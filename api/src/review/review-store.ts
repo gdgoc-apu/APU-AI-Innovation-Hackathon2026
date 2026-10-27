@@ -186,6 +186,7 @@ export class SupabaseReviewStore implements ReviewStore {
         submissions_open: window.submissionsOpen,
         deadline: window.deadline,
       })
+      .eq('id', true)
       .select('submissions_open, deadline')
       .single()
     if (result.error !== null)

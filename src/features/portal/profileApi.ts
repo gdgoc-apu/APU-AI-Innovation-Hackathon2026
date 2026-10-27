@@ -16,20 +16,20 @@ export type SessionInfo = {
 }
 
 export function readSession(token: string): Promise<SessionInfo> {
-  return portalRequest<SessionInfo>('/v1/session', token)
+  return portalRequest<SessionInfo>('/session', token)
 }
 
 export function readProfile(
   token: string,
 ): Promise<{ profile: PortalProfile | null }> {
-  return portalRequest<{ profile: PortalProfile | null }>('/v1/profile', token)
+  return portalRequest<{ profile: PortalProfile | null }>('/profile', token)
 }
 
 export function saveProfile(
   token: string,
   input: ProfileInput & { resumePath?: string | null },
 ): Promise<{ profile: PortalProfile }> {
-  return portalRequest<{ profile: PortalProfile }>('/v1/profile', token, {
+  return portalRequest<{ profile: PortalProfile }>('/profile', token, {
     method: 'PUT',
     body: JSON.stringify({
       ...input,

@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { Module } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
+import { AccountModule } from './account/account.module'
 import { AuthModule } from './auth/auth.module'
 import { AuthGuard } from './auth/auth.guard'
 import { SendEmailModule } from './email/send-email.module'
@@ -14,6 +15,7 @@ import { SessionController } from './session/session.controller'
 
 @Module({
   imports: [
+    AccountModule,
     AuthModule,
     SendEmailModule,
     JudgeModule,

@@ -9,7 +9,6 @@ import type { PortalProfile } from './types'
 import { OnboardingForm } from './components/OnboardingForm'
 import { SignInForm } from './components/SignInForm'
 import { SubmissionForm } from './components/SubmissionForm'
-import { OrganizerDashboard } from './components/OrganizerDashboard'
 import { Notice, PortalButton, StatusPill } from './components/PortalUI'
 import { TeamSetup } from './components/TeamSetup'
 import { TeamRoster } from './components/TeamRoster'
@@ -20,14 +19,12 @@ function Workspace({
   token,
   client,
   user,
-  review,
   onDirtyChange,
   dirty,
 }: {
   token: string
   client: PortalClient
   user: User
-  review: boolean
   onDirtyChange: (dirty: boolean) => void
   dirty: boolean
 }) {
@@ -83,47 +80,12 @@ function Workspace({
         <div className="h-24 animate-pulse rounded-2xl bg-ink/5" />
       </div>
     )
-  if (review && !data.isOrganizer)
-    return (
-      <div className="space-y-4">
-        <Notice error>
-          This account does not have organiser access. Your team entry is
-          available in the participant portal.
-        </Notice>
-        <a
-          href="/portal/"
-          className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline"
-        >
-          Go to my team workspace
-        </a>
-      </div>
-    )
   return (
     <div className="space-y-6">
-      {!review && (
-        <PortalProgress
-          stage={
-            !data.team ? 1 : data.submission?.status === 'submitted' ? 3 : 2
-          }
-        />
-      )}
-      <div className="flex flex-wrap gap-4">
-        {data.isOrganizer && (
-          <a
-            href={review ? '/portal/' : '/portal/review/'}
-            className="inline-flex min-h-11 items-center text-sm text-brand underline"
-          >
-            {review ? 'Open my team entry' : 'Open organiser review'}
-          </a>
-        )}
-      </div>
-      {review ? (
-        <OrganizerDashboard
-          token={token}
-          client={client}
-          initialSettings={data.settings}
-        />
-      ) : data.team ? (
+      <PortalProgress
+        stage={!data.team ? 1 : data.submission?.status === 'submitted' ? 3 : 2}
+      />
+      {data.team ? (
         <>
           <div className="sticky top-20 z-20 -mx-1 space-y-4 border-b border-ink/10 bg-canvas/95 px-1 py-4 backdrop-blur-sm md:static md:z-auto md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -239,14 +201,12 @@ function SignedIn({
   client,
   session,
   user,
-  review,
   dirty,
   onDirtyChange,
 }: {
   client: PortalClient
   session: Session
   user: User
-  review: boolean
   dirty: boolean
   onDirtyChange: (dirty: boolean) => void
 }) {
@@ -302,27 +262,24 @@ function SignedIn({
     )
   return (
     <div className="space-y-6">
-      {!review && (
-        <details className="rounded-2xl border border-ink/10 bg-canvas p-4">
-          <summary className="cursor-pointer text-sm font-semibold">
-            Your details
-          </summary>
-          <div className="mt-4">
-            <OnboardingForm
-              token={token}
-              email={session.user.email ?? null}
-              initial={state.profile}
-              mode="edit"
-              onSaved={() => setAttempt((value) => value + 1)}
-            />
-          </div>
-        </details>
-      )}
+      <details className="rounded-2xl border border-ink/10 bg-canvas p-4">
+        <summary className="cursor-pointer text-sm font-semibold">
+          Your details
+        </summary>
+        <div className="mt-4">
+          <OnboardingForm
+            token={token}
+            email={session.user.email ?? null}
+            initial={state.profile}
+            mode="edit"
+            onSaved={() => setAttempt((value) => value + 1)}
+          />
+        </div>
+      </details>
       <Workspace
         token={session.access_token}
         client={client}
         user={user}
-        review={review}
         dirty={dirty}
         onDirtyChange={onDirtyChange}
       />
@@ -330,7 +287,7 @@ function SignedIn({
   )
 }
 
-export function SubmissionPortal({ review = false }: { review?: boolean }) {
+export function SubmissionPortal() {
   const auth = usePortalAuth()
   const [signOutError, setSignOutError] = useState('')
   const [signingOut, setSigningOut] = useState(false)
@@ -371,7 +328,7 @@ export function SubmissionPortal({ review = false }: { review?: boolean }) {
       setSigningOut(false)
     }
   }
-  const returnPath = review ? '/portal/review/' : '/portal/'
+  const returnPath = '/portal/'
   return (
     <div className="portal-surface space-y-6">
       {auth.error && <Notice error>{auth.error}</Notice>}
@@ -399,7 +356,6 @@ export function SubmissionPortal({ review = false }: { review?: boolean }) {
             client={client}
             session={session}
             user={session.user}
-            review={review}
             onDirtyChange={setDirty}
             dirty={dirty}
           />

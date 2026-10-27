@@ -16,7 +16,7 @@ export function useJobStream(
 
     void (async () => {
       try {
-        const response = await fetch(`${API_URL}/v1/jobs/${jobId}/events`, {
+        const response = await fetch(`${API_URL}/jobs/${jobId}/events`, {
           headers: {
             Authorization: `Bearer ${token}`,
             Accept: 'text/event-stream',

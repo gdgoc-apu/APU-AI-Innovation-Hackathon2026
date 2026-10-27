@@ -1,5 +1,5 @@
 export const API_URL = (
-  import.meta.env.PUBLIC_PORTAL_API_URL ?? 'http://localhost:3000'
+  import.meta.env.PUBLIC_PORTAL_API_URL ?? 'http://localhost:3000/v1'
 ).replace(/\/+$/, '')
 
 export class PortalApiError extends Error {

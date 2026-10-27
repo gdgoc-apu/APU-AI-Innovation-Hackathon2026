@@ -11,7 +11,7 @@ export function startFinalise(
   token: string,
 ): Promise<{ jobId: string; status: 'queued' }> {
   return portalRequest<{ jobId: string; status: 'queued' }>(
-    '/v1/submissions/finalise',
+    '/submissions/finalise',
     token,
     { method: 'POST' },
   )

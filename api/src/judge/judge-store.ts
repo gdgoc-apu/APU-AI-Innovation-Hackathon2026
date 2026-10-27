@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { API_CONFIG, type ApiConfig } from '../config'
-import { callerClient, isOrganiser } from '../supabase/caller'
+import { callerClient, isJudge, isOrganiser } from '../supabase/caller'
 import type { JudgeProject, JudgeReview, ReviewInput } from './judge'
 
 export const JUDGE_STORE = Symbol('JUDGE_STORE')
@@ -159,14 +159,12 @@ export class SupabaseJudgeStore implements JudgeStore {
 
   private async judgeClient(token: string, userId: string) {
     const client = this.client(token)
-    const judge = await client
-      .from('portal_judges')
-      .select('user_id')
-      .eq('user_id', userId)
-      .maybeSingle()
-    if (judge.error !== null)
-      throw new JudgeStoreError('unavailable', judge.error.message)
-    if (judge.data === null)
+    const judges = await isJudge(
+      client,
+      userId,
+      (message) => new JudgeStoreError('unavailable', message),
+    )
+    if (!judges)
       throw new JudgeStoreError(
         'not_judge',
         'Only judges can open the judging workspace.',
