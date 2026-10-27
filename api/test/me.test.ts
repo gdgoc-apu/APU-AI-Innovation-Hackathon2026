@@ -18,7 +18,14 @@ async function appWith(roles: { organizer?: boolean; judge?: boolean }) {
   const judge = new MemoryJudgeStore()
   review.organiserIds = new Set(roles.organizer ? [USER_ID] : [])
   judge.judgeIds = new Set(roles.judge ? [USER_ID] : [])
-  const app = await buildApp(undefined, undefined, undefined, undefined, review, judge)
+  const app = await buildApp(
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    review,
+    judge,
+  )
   return app
 }
 

@@ -7,6 +7,9 @@ import { ROLES_STORE, SupabaseRolesStore } from './roles-store'
 @Module({
   imports: [AuthModule],
   controllers: [AccountController],
-  providers: [AccountService, { provide: ROLES_STORE, useClass: SupabaseRolesStore }],
+  providers: [
+    AccountService,
+    { provide: ROLES_STORE, useClass: SupabaseRolesStore },
+  ],
 })
 export class AccountModule {}
