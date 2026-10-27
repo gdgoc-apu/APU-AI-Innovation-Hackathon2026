@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import {
+  resumeProblems,
   validateProfileFields,
   type ProfileFields,
 } from '../../../../shared/portal/field-rules.ts'
@@ -57,13 +58,13 @@ export function OnboardingForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const invalid = validateProfileFields(fields)
+    const current = initial?.resumePath ?? null
+    const next = dropResume ? null : (uploadedKey ?? current)
+    const invalid = [...validateProfileFields(fields), ...resumeProblems(next)]
     setProblems(invalid)
     setFailure('')
     if (invalid.length > 0) return
 
-    const current = initial?.resumePath ?? null
-    const next = dropResume ? null : (uploadedKey ?? current)
     setPending(true)
     try {
       await saveProfile(token, {
@@ -157,7 +158,7 @@ export function OnboardingForm({
         />
 
         <div className="space-y-2">
-          <p className="text-sm font-medium">Resume (optional)</p>
+          <p className="text-sm font-medium">Resume</p>
           <PortalDropzone
             token={token}
             kind="resume"
@@ -177,9 +178,7 @@ export function OnboardingForm({
             }}
           />
           <p className="text-sm text-ink/60">
-            {dropResume
-              ? 'Your resume will be removed when you save.'
-              : 'Attach a single PDF, or skip this — it is not required.'}
+            A single PDF is required before you can save.
           </p>
         </div>
 

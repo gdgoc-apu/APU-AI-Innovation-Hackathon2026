@@ -10,6 +10,7 @@ import {
   problemStatements,
   profileRules,
   resolveUploadExtension,
+  resumeProblems,
   storedFileName,
   uploadProblem,
   uploadRules,
@@ -78,6 +79,13 @@ test('profile fields are checked by the shared rules', () => {
     validateProfileFields({ ...valid, icName: 'x'.repeat(81) }).length,
     1,
   )
+})
+
+test('a profile is saved only with a resume attached', () => {
+  assert.deepEqual(resumeProblems(null), [
+    'Attach your resume as a PDF before you save.',
+  ])
+  assert.deepEqual(resumeProblems('user/resume.pdf'), [])
 })
 
 test('the PDF rule is shared and states the size limit once', () => {

@@ -68,6 +68,16 @@ export function validateProfileFields(fields: ProfileFields): string[] {
   return errors
 }
 
+/**
+ * The problems that stop a profile being saved without a resume. A save that keeps the stored resume
+ * passes, so only a resulting state with no resume at all is refused.
+ */
+export function resumeProblems(resumePath: string | null): string[] {
+  return resumePath === null
+    ? ['Attach your resume as a PDF before you save.']
+    : []
+}
+
 function lengthProblems(
   label: string,
   value: string,

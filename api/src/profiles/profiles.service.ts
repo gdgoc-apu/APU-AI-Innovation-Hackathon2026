@@ -3,7 +3,10 @@ import {
   Injectable,
   UnprocessableEntityException,
 } from '@nestjs/common'
-import { validateProfileFields } from '../../../shared/portal/field-rules'
+import {
+  resumeProblems,
+  validateProfileFields,
+} from '../../../shared/portal/field-rules'
 import type { Profile, ProfileInput } from './profile'
 import { PROFILE_STORE, type ProfileStore } from './profile-store'
 
@@ -20,14 +23,23 @@ export class ProfilesService {
     userId: string,
     input: ProfileInput,
   ): Promise<Profile> {
-    const errors = validateProfileFields({
-      icName: input.icName,
-      university: input.university,
-      course: input.course,
-      studyYear: String(input.studyYear),
-      whatsapp: input.whatsapp,
-      consented: input.consented,
-    })
+    // A body that leaves the key out keeps the stored resume, so the stored one decides.
+    const existing = await this.store.read(token, userId)
+    const resumePath =
+      input.resumePath === undefined
+        ? (existing?.resumePath ?? null)
+        : input.resumePath
+    const errors = [
+      ...validateProfileFields({
+        icName: input.icName,
+        university: input.university,
+        course: input.course,
+        studyYear: String(input.studyYear),
+        whatsapp: input.whatsapp,
+        consented: input.consented,
+      }),
+      ...resumeProblems(resumePath),
+    ]
     if (errors.length > 0)
       throw new UnprocessableEntityException({
         code: 'invalid_profile',

@@ -10,6 +10,7 @@ const valid = {
   studyYear: 2,
   whatsapp: '+60123456789',
   consented: true,
+  resumePath: `${USER_ID}/11111111-1111-4111-8111-111111111111.pdf`,
 }
 
 test('a participant captures exactly one profile of their own', async (t) => {
@@ -99,6 +100,18 @@ test('a participant captures exactly one profile of their own', async (t) => {
       assert.equal(
         response.body.message,
         'Confirm that you agree to the data privacy notice.',
+      )
+    })
+
+    await t.test('a profile cannot be saved without a resume', async () => {
+      const response = await request(server)
+        .put('/v1/profile')
+        .set('Authorization', `Bearer ${auth}`)
+        .send({ ...valid, resumePath: null })
+      assert.equal(response.status, 422)
+      assert.equal(
+        response.body.message,
+        'Attach your resume as a PDF before you save.',
       )
     })
 
