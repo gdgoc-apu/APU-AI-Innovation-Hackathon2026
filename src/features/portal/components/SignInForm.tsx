@@ -19,7 +19,9 @@ export function SignInForm({
   const [error, setError] = useState('')
   const [cooldown, setCooldown] = useState(0)
   const [invited] = useState(() => !!captureInvite())
-  const organiser = returnPath.includes('review')
+  const organiser =
+    returnPath.includes('/review') || returnPath.includes('/judge')
+  const judging = returnPath.includes('/judge')
   const messageRef = useRef<HTMLDivElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -177,14 +179,18 @@ export function SignInForm({
               id="sign-in-title"
               className="text-2xl font-semibold tracking-tight"
             >
-              {organiser
-                ? 'Sign in as an organiser'
-                : 'Sign in or create an account'}
+              {judging
+                ? 'Sign in as a judge'
+                : organiser
+                  ? 'Sign in as an organiser'
+                  : 'Sign in or create an account'}
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-ink/75">
-              {organiser
-                ? 'Continue with the account authorised by the organisers.'
-                : 'Continue with Google or email. New accounts are created on first sign-in.'}
+              {judging
+                ? 'Continue with the account authorised for judging.'
+                : organiser
+                  ? 'Continue with the account authorised by the organisers.'
+                  : 'Continue with Google or email. New accounts are created on first sign-in.'}
             </p>
             {!organiser && (
               <p className="mt-3 rounded-xl border border-ink/10 bg-canvas px-4 py-3 text-sm leading-relaxed text-ink/70">
@@ -342,31 +348,46 @@ export function SignInForm({
           id="portal-guide-title"
           className="text-xl font-semibold tracking-tight md:text-2xl"
         >
-          {organiser ? 'Your review workspace.' : 'After you sign in'}
+          {judging
+            ? 'Your judging workspace.'
+            : organiser
+              ? 'Your review workspace.'
+              : 'After you sign in'}
         </h2>
         <ol className="mt-6 space-y-5">
-          {(organiser
+          {(judging
             ? [
                 [
-                  'Review entries',
-                  'View team submissions and download pitch decks.',
+                  'Open submitted projects',
+                  'Read summaries, repositories, demos, and pitch decks.',
                 ],
                 [
-                  'Manage the window',
-                  'Control when teams can save and submit.',
+                  'Leave private notes',
+                  'Add one comment and an optional score from 1 to 10.',
                 ],
               ]
-            : [
-                ['Create or join a team', 'Leaders invite members by link.'],
-                [
-                  'Prepare your entry',
-                  'Save project details and upload the PDF deck.',
-                ],
-                [
-                  'Submit when ready',
-                  'Review once, then lock your final entry.',
-                ],
-              ]
+            : organiser
+              ? [
+                  [
+                    'Review entries',
+                    'View team submissions and download pitch decks.',
+                  ],
+                  [
+                    'Manage the window',
+                    'Control when teams can save and submit.',
+                  ],
+                ]
+              : [
+                  ['Create or join a team', 'Leaders invite members by link.'],
+                  [
+                    'Prepare your entry',
+                    'Save project details and upload the PDF deck.',
+                  ],
+                  [
+                    'Submit when ready',
+                    'Review once, then lock your final entry.',
+                  ],
+                ]
           ).map(([title, description], index) => (
             <li key={title} className="flex gap-3">
               <span
@@ -385,9 +406,11 @@ export function SignInForm({
           ))}
         </ol>
         <p className="mt-6 border-t border-ink/10 pt-4 text-sm leading-relaxed text-ink/65">
-          {organiser
-            ? 'Access is limited to authorised organiser accounts.'
-            : 'Only your team and organisers can see your saved entry.'}
+          {judging
+            ? 'Access is limited to authorised judge accounts. Comments stay private from teams.'
+            : organiser
+              ? 'Access is limited to authorised organiser accounts.'
+              : 'Only your team and organisers can see your saved entry.'}
         </p>
         <a
           href="/event/"

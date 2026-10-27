@@ -8,7 +8,10 @@ const accents: Record<Accent, string> = {
 export function Tracks() {
   return (
     <Section id="tracks" title="Explore the challenges.">
-      <p className="-mt-6 mb-10 max-w-2xl text-base leading-relaxed text-ink/65 md:-mt-8 md:mb-12 md:text-lg">
+      <p
+        data-reveal-support
+        className="-mt-6 mb-10 max-w-2xl text-base leading-relaxed text-ink/65 md:-mt-8 md:mb-12 md:text-lg"
+      >
         Pick a challenge that fits your idea. Teams can explore any track.
       </p>
       <div className="grid gap-5 md:grid-cols-3 md:gap-6">

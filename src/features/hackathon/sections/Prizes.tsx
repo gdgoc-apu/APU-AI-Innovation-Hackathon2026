@@ -97,7 +97,11 @@ export function Prizes() {
   return (
     <Section id="prizes" title="Prize pool.">
       <div data-reveal-item className="prize-total">
-        <p className="prize-total__amount font-display">
+        <p
+          className="prize-total__amount font-display"
+          data-count={prizePool}
+          data-count-prefix="RM"
+        >
           RM{prizePool.toLocaleString('en-MY')}
         </p>
         <p className="mt-3 text-base text-ink/65 sm:mt-4 sm:text-xl">

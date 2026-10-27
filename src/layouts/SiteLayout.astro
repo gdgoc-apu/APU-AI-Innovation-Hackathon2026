@@ -37,7 +37,7 @@ const {
             delete document.documentElement.dataset.splashPending
             document.querySelector('#top')?.removeAttribute('inert')
             window.dispatchEvent(new Event('apu:intro-release'))
-          }, 3500)
+          }, 4200)
         }
       } catch {
         /* Storage restrictions should never prevent entry. */
@@ -75,7 +75,9 @@ const {
     </div>
     <script>
       import { initMotion } from '../app/motion'
+      import { initInteraction } from '../app/interaction'
       initMotion()
+      initInteraction()
     </script>
   </body>
 </html>

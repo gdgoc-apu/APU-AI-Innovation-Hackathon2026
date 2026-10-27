@@ -18,14 +18,18 @@ export function Hero() {
         <div className="hero-wash__pink" />
       </div>
       <div
-        className={`${container} grid min-h-[72svh] items-center gap-8 py-14 md:py-20 lg:grid-cols-[1.15fr_1fr] lg:gap-12`}
+        className={`${container} grid items-start gap-8 pt-5 pb-8 md:pt-6 md:pb-10 lg:grid-cols-[1.15fr_1fr] lg:gap-12`}
       >
-        <div className="relative z-10">
-          <p className="mb-5 text-sm font-medium tracking-wide text-ink/55">
+        <div className="relative self-center z-10 lg:pt-2">
+          <p
+            data-hero-eyebrow
+            className="mb-4 text-sm font-medium tracking-wide text-ink/55"
+          >
             GDG on Campus · Asia Pacific University
           </p>
           <h1
             id="event-title"
+            data-hero-title
             className="font-display text-[clamp(2.5rem,5.1vw,5.2rem)] leading-[1.07] font-bold tracking-[-0.04em] text-balance text-ink"
           >
             APU <span className="text-brand">AI</span> Innovation Hackathon{' '}
@@ -33,13 +37,13 @@ export function Hero() {
           </h1>
           <p
             data-hero-copy
-            className="mt-7 max-w-lg text-lg leading-relaxed text-ink/75 sm:text-xl"
+            className="mt-5 max-w-lg text-lg leading-relaxed text-ink/75 sm:text-xl"
           >
             {event.description}
           </p>
           <div
             data-hero-copy
-            className="mt-9 flex flex-wrap items-center gap-5"
+            className="mt-7 flex flex-wrap items-center gap-5"
           >
             <Registration />
             <a
@@ -68,23 +72,23 @@ export function Hero() {
           <InnovationArtwork />
         </div>
       </div>
-      <div className="border-t border-ink/10 bg-canvas/80">
+      <div data-hero-meta className="border-t border-ink/10 bg-canvas/80">
         <div
           className={`${container} grid gap-5 py-6 text-sm sm:grid-cols-3 sm:gap-8`}
         >
-          <p>
+          <p data-hero-meta-item>
             <span className="mb-1 block text-xs font-medium tracking-wide text-ink/45 uppercase">
               When
             </span>
             <span className="font-medium text-ink">{event.date}</span>
           </p>
-          <p>
+          <p data-hero-meta-item>
             <span className="mb-1 block text-xs font-medium tracking-wide text-ink/45 uppercase">
               Where
             </span>
             <span className="font-medium text-ink">{event.venue}</span>
           </p>
-          <p className="sm:text-right">
+          <p data-hero-meta-item className="sm:text-right">
             <span className="mb-1 block text-xs font-medium tracking-wide text-ink/45 uppercase">
               Organised by
             </span>

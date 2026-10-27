@@ -2,6 +2,7 @@ import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
 const arrive = 'power3.out'
+const soft = 'power2.out'
 
 export function initMotion() {
   if (location.pathname.startsWith('/portal')) return
@@ -11,6 +12,7 @@ export function initMotion() {
   const splash = document.querySelector<HTMLElement>('.splash')
   const page = document.querySelector<HTMLElement>('#top')
   const skip = document.querySelector<HTMLButtonElement>('.splash__skip')
+  const header = document.querySelector<HTMLElement>('header')
   const headerMark = document.querySelector<SVGElement>('header a svg')
   let introRunning = false
 
@@ -86,53 +88,110 @@ export function initMotion() {
           observer.disconnect()
           document.removeEventListener('visibilitychange', syncDrift)
         })
+
+        // Soft parallax on the wash as the hero scrolls past.
+        gsap.to([blue, pink], {
+          yPercent: (index) => (index === 0 ? 18 : -14),
+          ease: 'none',
+          scrollTrigger: {
+            trigger: heroSection,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 0.55,
+          },
+        })
       }
 
       const hero = gsap.timeline({ paused: true, defaults: { ease: arrive } })
       if (!location.hash && window.scrollY < 100) {
-        const title = document.querySelector('main h1')
+        const eyebrow = document.querySelector('[data-hero-eyebrow]')
+        const title = document.querySelector('[data-hero-title], main h1')
         const copy = document.querySelectorAll('[data-hero-copy]')
         const artwork = document.querySelector('[data-hero-art]')
-        if (title)
+        const metaItems = document.querySelectorAll('[data-hero-meta-item]')
+
+        if (eyebrow)
           hero.fromTo(
-            title,
-            { y: 24, opacity: 0 },
+            eyebrow,
+            { y: 14, opacity: 0 },
             {
               y: 0,
               opacity: 1,
-              duration: 0.85,
+              duration: 0.55,
               immediateRender: false,
               clearProps: 'all',
             },
             0,
+          )
+        if (title)
+          hero.fromTo(
+            title,
+            { y: 36, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.95,
+              immediateRender: false,
+              clearProps: 'all',
+            },
+            0.08,
           )
         if (copy.length)
           hero.fromTo(
             copy,
-            { y: 16, opacity: 0 },
+            { y: 22, opacity: 0 },
             {
               y: 0,
               opacity: 1,
-              stagger: 0.07,
-              duration: 0.7,
+              stagger: 0.09,
+              duration: 0.75,
               immediateRender: false,
               clearProps: 'all',
             },
-            0.1,
+            0.22,
           )
         if (artwork)
           hero.fromTo(
             artwork,
-            { scale: 0.96, y: 14, opacity: 0 },
+            { scale: 0.92, y: 28, opacity: 0, rotate: -2 },
             {
               scale: 1,
               y: 0,
               opacity: 1,
-              duration: 1.05,
+              rotate: 0,
+              duration: 1.15,
+              ease: 'power3.out',
               immediateRender: false,
               clearProps: 'all',
             },
-            0,
+            0.12,
+          )
+        if (metaItems.length)
+          hero.fromTo(
+            metaItems,
+            { y: 16, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              stagger: 0.08,
+              duration: 0.55,
+              immediateRender: false,
+              clearProps: 'all',
+            },
+            0.55,
+          )
+        if (header)
+          hero.fromTo(
+            header,
+            { y: -12, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.55,
+              immediateRender: false,
+              clearProps: 'all',
+            },
+            0.35,
           )
       }
 
@@ -155,46 +214,61 @@ export function initMotion() {
         const mark = document.querySelector<SVGElement>(
           '[data-splash-mark] svg',
         )
+
+        // Keep the page slightly scaled under the veil so the handoff feels connected.
+        gsap.set(page, { scale: 0.985, transformOrigin: '50% 0%' })
+
         entrance = gsap
           .timeline({ defaults: { ease: arrive }, onComplete: release })
           .from(
             '.splash__neuron',
-            { scale: 0.9, opacity: 0, duration: 0.45 },
+            { scale: 0.88, opacity: 0, duration: 0.55 },
             0,
           )
           .from(
             '[data-splash-wordmark], .splash__caption',
-            { opacity: 0, y: 8, stagger: 0.06, duration: 0.4 },
-            0.12,
+            { opacity: 0, y: 12, stagger: 0.08, duration: 0.45 },
+            0.14,
           )
+          .from('.splash__skip', { opacity: 0, y: 8, duration: 0.35 }, 0.28)
           .to(
             '[data-neural-orbit]',
             {
-              rotation: 240,
+              rotation: 280,
               svgOrigin: '160 160',
-              duration: 1.55,
+              duration: 1.7,
               ease: 'power1.inOut',
             },
             0,
           )
-          .from('[data-splash-mark]', { opacity: 0, duration: 0.4 }, 0)
+          .from('[data-splash-mark]', { opacity: 0, duration: 0.45 }, 0)
           .to(
             '[data-splash-wordmark], .splash__caption, .splash__skip',
-            { opacity: 0, y: -6, duration: 0.25 },
-            0.85,
-          )
-          .to(
-            '.splash__neuron',
-            { scale: 1.16, opacity: 0, duration: 0.6 },
+            { opacity: 0, y: -10, duration: 0.32, ease: soft },
             0.95,
           )
           .to(
-            '.splash__veil',
-            { opacity: 0, duration: 0.7, ease: 'power2.inOut' },
-            1,
+            '.splash__neuron',
+            { scale: 1.22, opacity: 0, duration: 0.7, ease: 'power2.inOut' },
+            1.05,
           )
-          // The hero is already moving as the white veil recedes.
-          .add(hero, 1.02)
+          .to(
+            '.splash__veil',
+            { opacity: 0, duration: 0.9, ease: 'power2.inOut' },
+            1.1,
+          )
+          .to(
+            page,
+            {
+              scale: 1,
+              duration: 0.95,
+              ease: 'power3.out',
+              clearProps: 'transform',
+            },
+            1.12,
+          )
+          // Hero choreography begins as the veil clears.
+          .add(hero, 1.15)
         hero.paused(false)
 
         if (mark && headerMark) {
@@ -207,45 +281,129 @@ export function initMotion() {
                 x: to.left + to.width / 2 - from.left - from.width / 2,
                 y: to.top + to.height / 2 - from.top - from.height / 2,
                 scale: to.width / from.width,
-                duration: 0.85,
+                duration: 0.95,
                 ease: 'power3.inOut',
               },
-              0.95,
+              1.05,
             )
             .call(
               () => {
                 root.dataset.splashDocked = ''
               },
               [],
-              1.8,
+              1.95,
             )
-            .set(mark, { opacity: 0 }, 1.8)
+            .set(mark, { opacity: 0 }, 1.95)
         } else
-          entrance.to('[data-splash-mark]', { opacity: 0, duration: 0.35 }, 1)
+          entrance.to('[data-splash-mark]', { opacity: 0, duration: 0.4 }, 1.1)
       } else {
         release()
         hero.play()
       }
 
-      // Each section enters on its own: heading first, then individual pieces.
-      // The server-rendered default stays visible if JavaScript is unavailable.
+      // Header gains elevation after leaving the top of the page.
+      if (header) {
+        ScrollTrigger.create({
+          start: 24,
+          onUpdate: (self) => {
+            if (self.scroll() > 24) header.dataset.elevated = ''
+            else delete header.dataset.elevated
+          },
+        })
+      }
+
+      // Soft pulse on hero artwork nodes once the entrance finishes.
+      const artPulses = document.querySelectorAll('[data-art-pulse]')
+      const startArtPulse = () => {
+        if (!artPulses.length) return
+        gsap.to(artPulses, {
+          scale: 1.22,
+          transformOrigin: '50% 50%',
+          duration: 1.15,
+          stagger: { each: 0.18, repeat: -1, yoyo: true },
+          ease: 'sine.inOut',
+        })
+      }
+      if (hero.getChildren().length)
+        hero.eventCallback('onComplete', startArtPulse)
+      else startArtPulse()
+
+      // Event / community page intros.
+      const pageIntro = document.querySelectorAll('[data-page-intro]')
+      if (pageIntro.length)
+        gsap.fromTo(
+          pageIntro,
+          { y: 22, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            stagger: 0.1,
+            duration: 0.8,
+            ease: arrive,
+            clearProps: 'all',
+            delay: 0.05,
+          },
+        )
+
+      // Footer rises in as the user reaches the end.
+      const footer = document.querySelector('footer')
+      if (footer)
+        gsap.fromTo(
+          footer,
+          { y: 28, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.85,
+            ease: soft,
+            clearProps: 'all',
+            scrollTrigger: {
+              trigger: footer,
+              start: 'top 96%',
+              once: true,
+              fastScrollEnd: true,
+            },
+          },
+        )
+
       const desktop = window.matchMedia('(min-width: 768px)').matches
       for (const section of document.querySelectorAll<HTMLElement>(
-        'main > section:not(#about)',
+        'main section:not(#about)',
       )) {
         const heading = section.querySelector('[data-reveal-heading]')
+        const support = section.querySelector('[data-reveal-support]')
+
         if (heading)
           gsap.fromTo(
             heading,
-            { y: 22, opacity: 0 },
+            { y: 28, opacity: 0 },
             {
               y: 0,
               opacity: 1,
-              duration: 1.15,
-              ease: 'power2.out',
+              duration: 0.95,
+              ease: soft,
               clearProps: 'all',
               scrollTrigger: {
                 trigger: heading,
+                start: 'top 88%',
+                once: true,
+                fastScrollEnd: true,
+              },
+            },
+          )
+
+        if (support)
+          gsap.fromTo(
+            support,
+            { y: 18, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.75,
+              ease: soft,
+              clearProps: 'all',
+              scrollTrigger: {
+                trigger: support,
                 start: 'top 90%',
                 once: true,
                 fastScrollEnd: true,
@@ -253,66 +411,131 @@ export function initMotion() {
             },
           )
 
-        section
-          .querySelectorAll<HTMLElement>('[data-reveal-item]')
-          .forEach((item, index) => {
-            const reveal = gsap
-              .timeline({
-                defaults: { ease: 'power2.out' },
-                scrollTrigger: {
-                  trigger: item,
-                  start: 'top 91%',
-                  once: true,
-                  fastScrollEnd: true,
+        const items = [
+          ...(section.matches('[data-reveal-item]') ? [section] : []),
+          ...section.querySelectorAll<HTMLElement>('[data-reveal-item]'),
+        ].filter(
+          (item, index, list) =>
+            list.indexOf(item) === index && item.closest('section') === section,
+        )
+        items.forEach((item, index) => {
+          const reveal = gsap
+            .timeline({
+              defaults: { ease: soft },
+              scrollTrigger: {
+                trigger: item,
+                start: 'top 90%',
+                once: true,
+                fastScrollEnd: true,
+              },
+            })
+            .fromTo(
+              item,
+              {
+                y: desktop ? 40 : 28,
+                opacity: 0,
+                scale: desktop ? 0.985 : 1,
+              },
+              {
+                y: 0,
+                opacity: 1,
+                scale: 1,
+                duration: desktop ? 1.05 : 0.85,
+                delay: Math.min(index * (desktop ? 0.12 : 0.05), 0.4),
+                clearProps: 'all',
+              },
+            )
+
+          const lines = item.querySelectorAll('[data-connection-line]')
+          if (lines.length)
+            reveal.fromTo(
+              lines,
+              { scaleX: 0 },
+              {
+                scaleX: 1,
+                duration: 0.9,
+                clearProps: 'transform',
+              },
+              0.15,
+            )
+
+          if (section.id === 'register') {
+            const ring = item.querySelector('[aria-hidden]')
+            if (ring)
+              reveal.fromTo(
+                ring,
+                { scale: 0.82, opacity: 0.35 },
+                {
+                  scale: 1,
+                  opacity: 1,
+                  duration: 1.2,
+                  clearProps: 'transform,opacity',
                 },
-              })
-              .fromTo(
-                item,
-                { y: 32, opacity: 0 },
+                0.05,
+              )
+          }
+
+          if (section.id === 'prizes') {
+            const trophy = item.querySelector('.prize-trophy')
+            if (trophy)
+              reveal.fromTo(
+                trophy,
+                { y: 18, scale: 0.92, opacity: 0 },
                 {
                   y: 0,
+                  scale: 1,
                   opacity: 1,
-                  duration: 1.35,
-                  delay: Math.min(index * (desktop ? 0.18 : 0.06), 0.45),
+                  duration: 0.85,
                   clearProps: 'all',
                 },
+                0,
               )
-            const lines = item.querySelectorAll('[data-connection-line]')
-            if (lines.length)
+          }
+
+          if (section.id === 'tracks') {
+            const art = item.querySelector('.challenge-card__art')
+            if (art)
               reveal.fromTo(
-                lines,
-                { scaleX: 0 },
+                art,
+                { rotate: -12, scale: 0.85, opacity: 0 },
                 {
-                  scaleX: 1,
-                  duration: 1.1,
-                  clearProps: 'transform',
+                  rotate: 0,
+                  scale: 1,
+                  opacity: 1,
+                  duration: 0.9,
+                  clearProps: 'all',
                 },
-                0.2,
+                0.05,
               )
-            if (section.id === 'register') {
-              const ring = item.querySelector('[aria-hidden]')
-              if (ring)
-                reveal.fromTo(
-                  ring,
-                  { scale: 0.85 },
-                  {
-                    scale: 1,
-                    duration: 1.35,
-                    clearProps: 'transform',
-                  },
-                  0.1,
-                )
-            }
-            // Keyboard navigation should never wait for an entrance to finish.
-            const finishOnFocus = () => reveal.progress(1)
-            item.addEventListener('focusin', finishOnFocus)
-            removeListeners.push(() =>
-              item.removeEventListener('focusin', finishOnFocus),
-            )
-          })
+          }
+
+          const finishOnFocus = () => reveal.progress(1)
+          item.addEventListener('focusin', finishOnFocus)
+          removeListeners.push(() =>
+            item.removeEventListener('focusin', finishOnFocus),
+          )
+        })
       }
 
-      // Keep native disclosure semantics; animate the actual space in both directions.
+      // Subtle float on prize trophies after they enter view.
+      document.querySelectorAll('.prize-trophy').forEach((trophy, index) => {
+        ScrollTrigger.create({
+          trigger: trophy,
+          start: 'top 85%',
+          once: true,
+          onEnter: () => {
+            gsap.to(trophy, {
+              y: index === 0 ? -6 : -4,
+              duration: 2.6 + index * 0.15,
+              repeat: -1,
+              yoyo: true,
+              ease: 'sine.inOut',
+              delay: 0.45,
+            })
+          },
+        })
+      })
+
       document
         .querySelectorAll<HTMLDetailsElement>('details')
         .forEach((details) => {
@@ -336,7 +559,7 @@ export function initMotion() {
                   {
                     height: answer.scrollHeight,
                     opacity: 1,
-                    duration: 0.32,
+                    duration: 0.34,
                     ease: arrive,
                     onComplete: () => {
                       gsap.set(answer, { clearProps: 'height,opacity' })
@@ -348,7 +571,7 @@ export function initMotion() {
                 gsap.to(answer, {
                   height: 0,
                   opacity: 0,
-                  duration: 0.24,
+                  duration: 0.26,
                   ease: 'power2.inOut',
                   onComplete: () => {
                     details.open = false
@@ -378,11 +601,11 @@ export function initMotion() {
       context.add(() => {
         gsap.fromTo(
           menu,
-          { opacity: 0, y: -6 },
+          { opacity: 0, y: -8 },
           {
             opacity: 1,
             y: 0,
-            duration: 0.28,
+            duration: 0.32,
             ease: arrive,
             overwrite: true,
             clearProps: 'all',

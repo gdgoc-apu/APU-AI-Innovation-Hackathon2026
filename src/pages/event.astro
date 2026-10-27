@@ -13,8 +13,13 @@ import { container, heading } from '../components/ui/styles'
     <a href="/" class="text-sm font-medium text-brand underline">
       Back to home
     </a>
-    <h1 class={`${heading} mt-8`}>Everything you need to know.</h1>
-    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-ink/70">
+    <h1 data-page-intro class={`${heading} mt-8`}>
+      Everything you need to know.
+    </h1>
+    <p
+      data-page-intro
+      class="mt-6 max-w-2xl text-lg leading-relaxed text-ink/70"
+    >
       Find the schedule, participation requirements, and answers to common
       questions in one place.
     </p>
@@ -24,6 +29,7 @@ import { container, heading } from '../components/ui/styles'
     <section aria-labelledby="participation-title">
       <h2
         id="participation-title"
+        data-reveal-heading
         class="text-3xl font-semibold tracking-tight"
       >
         Participation &amp; rules
@@ -47,6 +53,7 @@ import { container, heading } from '../components/ui/styles'
     >
       <h2
         id="getting-started-title"
+        data-reveal-heading
         class="text-3xl font-semibold tracking-tight"
       >
         Your next steps.
@@ -56,7 +63,10 @@ import { container, heading } from '../components/ui/styles'
         order.
       </p>
       <ol class="mt-8 grid gap-6 md:grid-cols-3 md:gap-8">
-        <li class="rounded-2xl border border-ink/10 bg-panel-blue/40 p-6">
+        <li
+          data-reveal-item
+          class="rounded-2xl border border-ink/10 bg-panel-blue/40 p-6"
+        >
           <p class="text-xs font-semibold tracking-wide text-brand uppercase">
             Step 1 · Required
           </p>
@@ -67,7 +77,10 @@ import { container, heading } from '../components/ui/styles'
           </p>
           <Registration />
         </li>
-        <li class="rounded-2xl border border-ink/10 bg-canvas p-6">
+        <li
+          data-reveal-item
+          class="rounded-2xl border border-ink/10 bg-canvas p-6"
+        >
           <p class="text-xs font-semibold tracking-wide text-ink/45 uppercase">
             Step 2 · After registering
           </p>
@@ -83,7 +96,10 @@ import { container, heading } from '../components/ui/styles'
             Open team workspace
           </a>
         </li>
-        <li class="rounded-2xl border border-ink/10 bg-canvas p-6">
+        <li
+          data-reveal-item
+          class="rounded-2xl border border-ink/10 bg-canvas p-6"
+        >
           <p class="text-xs font-semibold tracking-wide text-ink/45 uppercase">
             Step 3 · Optional
           </p>

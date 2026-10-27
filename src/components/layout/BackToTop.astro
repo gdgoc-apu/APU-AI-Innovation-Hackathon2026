@@ -28,7 +28,15 @@
       )
     })
     observer.observe(firstSection)
-    link.addEventListener('click', () => {
+    link.addEventListener('click', (event) => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document
+          .querySelector<HTMLElement>('#main')
+          ?.focus({ preventScroll: true })
+        return
+      }
+      event.preventDefault()
+      window.scrollTo({ top: 0, behavior: 'smooth' })
       document
         .querySelector<HTMLElement>('#main')
         ?.focus({ preventScroll: true })

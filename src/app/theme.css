@@ -81,6 +81,10 @@
   position: absolute;
   inset: 0;
   background: var(--color-canvas);
+  will-change: opacity;
+}
+html[data-splash-pending] #top {
+  will-change: transform;
 }
 html[data-splash-pending] .splash {
   display: grid;
@@ -90,6 +94,16 @@ html[data-splash-pending] {
 }
 html[data-splash-pending]:not([data-splash-docked]) header a[aria-label] svg {
   opacity: 0;
+}
+header {
+  transition:
+    box-shadow 220ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+header[data-elevated] {
+  border-color: color-mix(in srgb, var(--color-ink) 12%, transparent);
+  box-shadow: 0 8px 28px #19191912;
 }
 .splash__content {
   position: relative;
@@ -339,11 +353,81 @@ html[data-splash-pending]:not([data-splash-docked]) header a[aria-label] svg {
   border-color: var(--color-brand);
   color: var(--color-brand);
 }
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  width: 100%;
+  height: 3px;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--color-brand),
+    var(--color-signal-violet),
+    var(--color-rose)
+  );
+}
+.cursor-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  width: 280px;
+  height: 280px;
+  margin: -140px 0 0 -140px;
+  pointer-events: none;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--color-brand) 22%, transparent) 0%,
+    transparent 68%
+  );
+  transition: opacity 280ms ease;
+  mix-blend-mode: multiply;
+}
+.cursor-glow.is-on {
+  opacity: 1;
+}
 .challenge-card {
-  transition: border-color 200ms ease;
+  transition:
+    border-color 200ms ease,
+    box-shadow 280ms ease;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.challenge-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    color-mix(in srgb, white 55%, transparent),
+    transparent 42%
+  );
+  transition: opacity 220ms ease;
+}
+.challenge-card:hover::before {
+  opacity: 1;
+}
+.challenge-card > * {
+  position: relative;
+  z-index: 1;
 }
 .challenge-card__art {
   transition: transform 450ms var(--ease-arrive);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .challenge-card:hover {
+    box-shadow: 0 22px 40px -24px #19191940;
+  }
 }
 .action-link,
 .explore-link {
@@ -351,12 +435,7 @@ html[data-splash-pending]:not([data-splash-docked]) header a[aria-label] svg {
     background-color 220ms ease,
     border-color 220ms ease,
     color 220ms ease,
-    transform 180ms var(--ease-arrive),
     opacity 180ms ease;
-}
-.action-link:active,
-.explore-link:active {
-  transform: scale(0.98);
 }
 .action-link svg,
 .explore-link svg {
@@ -370,8 +449,18 @@ html[data-splash-pending]:not([data-splash-docked]) header a[aria-label] svg {
   .explore-link:hover svg {
     transform: translate(2px, -2px);
   }
+  .prize-podium__entry:hover .prize-trophy {
+    transform: translateY(-6px) scale(1.04);
+  }
+  .prize-trophy {
+    transition: transform 400ms var(--ease-arrive);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
+  .scroll-progress,
+  .cursor-glow {
+    display: none;
+  }
   html[data-splash-pending] .splash {
     display: none;
   }

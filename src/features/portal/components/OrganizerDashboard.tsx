@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import type { PortalClient } from '../client'
 import type { PortalSettings, Submission } from '../types'
-import { listSubmissions, portalError, updateSettings } from '../api'
+import {
+  listComments,
+  listSubmissions,
+  portalError,
+  updateSettings,
+} from '../api'
+import type { SubmissionComment } from '../types'
 import {
   formatDeadline,
   isHttpsUrl,
@@ -9,7 +15,7 @@ import {
 } from '../validation'
 import { submissionDeadline } from '../../hackathon/content'
 import { DeckDownload } from './DeckDownload'
-import { inputStyle, Notice, PortalButton } from './PortalUI'
+import { inputStyle, Notice, PortalButton, StatusPill } from './PortalUI'
 
 export function OrganizerDashboard({
   client,
@@ -29,6 +35,7 @@ export function OrganizerDashboard({
   const [entries, setEntries] = useState<Submission[]>([])
   const [total, setTotal] = useState(0)
   const [selected, setSelected] = useState<Submission | null>(null)
+  const [comments, setComments] = useState<SubmissionComment[]>([])
   const [pending, setPending] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -38,6 +45,24 @@ export function OrganizerDashboard({
   useEffect(() => {
     if (selected) detailHeading.current?.focus()
   }, [selected])
+
+  useEffect(() => {
+    if (!selected || selected.status !== 'submitted') {
+      setComments([])
+      return
+    }
+    let active = true
+    void listComments(client, selected.id)
+      .then((rows) => {
+        if (active) setComments(rows)
+      })
+      .catch(() => {
+        if (active) setComments([])
+      })
+    return () => {
+      active = false
+    }
+  }, [client, selected])
 
   useEffect(() => {
     let active = true
@@ -307,6 +332,40 @@ export function OrganizerDashboard({
           <p className="break-all text-xs text-ink/60">
             Entry reference: {selected.id}
           </p>
+          {selected.status === 'submitted' && (
+            <div className="space-y-3 border-t border-ink/10 pt-5">
+              <h3 className="text-lg font-semibold">Judge comments</h3>
+              {comments.length === 0 ? (
+                <p className="text-sm text-ink/65">
+                  No judge comments yet.{' '}
+                  <a href="/portal/judge/" className="text-brand underline">
+                    Open judging workspace
+                  </a>
+                </p>
+              ) : (
+                <ul className="space-y-3">
+                  {comments.map((comment) => (
+                    <li
+                      key={comment.id}
+                      className="rounded-xl border border-ink/10 bg-white p-4"
+                    >
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-ink/55">
+                        {comment.score != null && (
+                          <StatusPill tone="brand">
+                            Score {comment.score}/10
+                          </StatusPill>
+                        )}
+                        <span>{formatDeadline(comment.updated_at)}</span>
+                      </div>
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">
+                        {comment.body}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </section>
       )}
     </div>

@@ -1,5 +1,10 @@
 import type { PortalClient } from './client'
-import type { PortalSettings, Submission, SubmissionDraft } from './types'
+import type {
+  PortalSettings,
+  Submission,
+  SubmissionComment,
+  SubmissionDraft,
+} from './types'
 import { PORTAL_BUCKET, validateDeck, validateDraft } from './validation'
 
 export function portalError(error: unknown): string {
@@ -23,7 +28,7 @@ function checkDraft(draft: SubmissionDraft, final = false) {
 }
 
 export async function loadWorkspace(client: PortalClient, userId: string) {
-  const [settings, membership, organizer] = await Promise.all([
+  const [settings, membership, organizer, judge] = await Promise.all([
     client.from('portal_settings').select('*').eq('id', true).single(),
     client
       .from('portal_team_members')
@@ -35,16 +40,23 @@ export async function loadWorkspace(client: PortalClient, userId: string) {
       .select('user_id')
       .eq('user_id', userId)
       .maybeSingle(),
+    client
+      .from('portal_judges')
+      .select('user_id')
+      .eq('user_id', userId)
+      .maybeSingle(),
   ])
   if (settings.error) throw settings.error
   if (membership.error) throw membership.error
   if (organizer.error) throw organizer.error
+  if (judge.error) throw judge.error
   const teamId = membership.data?.team_id
   if (!teamId)
     return {
       settings: settings.data,
       submission: null,
       isOrganizer: !!organizer.data,
+      isJudge: !!judge.data,
       team: null,
       members: [],
     }
@@ -68,6 +80,7 @@ export async function loadWorkspace(client: PortalClient, userId: string) {
     settings: settings.data,
     submission: submission.data,
     isOrganizer: !!organizer.data,
+    isJudge: !!judge.data,
     team: team.data,
     members: members.data,
   }
@@ -173,6 +186,67 @@ export async function listSubmissions(
   const result = await query
   if (result.error) throw result.error
   return { entries: result.data, total: result.count ?? 0 }
+}
+
+export async function listComments(
+  client: PortalClient,
+  submissionId: string,
+): Promise<SubmissionComment[]> {
+  const result = await client
+    .from('submission_comments')
+    .select('*')
+    .eq('submission_id', submissionId)
+    .order('created_at', { ascending: true })
+  if (result.error) throw result.error
+  return result.data
+}
+
+export async function upsertComment(
+  client: PortalClient,
+  userId: string,
+  submissionId: string,
+  body: string,
+  score: number | null,
+  existingId?: string,
+): Promise<SubmissionComment> {
+  const trimmed = body.trim()
+  if (trimmed.length < 1 || trimmed.length > 2000)
+    throw new Error('Comments must be between 1 and 2,000 characters.')
+  if (score !== null && (score < 1 || score > 10 || !Number.isInteger(score)))
+    throw new Error('Score must be a whole number from 1 to 10.')
+  const result = existingId
+    ? await client
+        .from('submission_comments')
+        .update({ body: trimmed, score })
+        .eq('id', existingId)
+        .eq('author_id', userId)
+        .select()
+        .single()
+    : await client
+        .from('submission_comments')
+        .insert({
+          submission_id: submissionId,
+          author_id: userId,
+          body: trimmed,
+          score,
+        })
+        .select()
+        .single()
+  if (result.error) throw result.error
+  return result.data
+}
+
+export async function deleteComment(
+  client: PortalClient,
+  userId: string,
+  commentId: string,
+) {
+  const result = await client
+    .from('submission_comments')
+    .delete()
+    .eq('id', commentId)
+    .eq('author_id', userId)
+  if (result.error) throw result.error
 }
 
 export async function updateSettings(

@@ -114,12 +114,16 @@ export function InnovationArtwork() {
         strokeWidth="1.5"
       />
       <path d="m167 184 24 34M322 459l-20-23" stroke="#222" />
-      <circle cx="140" cy="131" r="8" fill="#00bf75" />
-      <circle cx="371" cy="70" r="8" fill="#ffd52b" />
-      <circle cx="477" cy="249" r="8" fill="#ff3c4a" />
-      <circle cx="145" cy="438" r="8" fill="#ff3c4a" />
-      <circle cx="389" cy="478" r="8" fill="#2085ff" />
-      <path d="m92 247 4-12 4 12 12 4-12 4-4 12-4-12-12-4Z" fill="#8753ff" />
+      <circle data-art-pulse cx="140" cy="131" r="8" fill="#00bf75" />
+      <circle data-art-pulse cx="371" cy="70" r="8" fill="#ffd52b" />
+      <circle data-art-pulse cx="477" cy="249" r="8" fill="#ff3c4a" />
+      <circle data-art-pulse cx="145" cy="438" r="8" fill="#ff3c4a" />
+      <circle data-art-pulse cx="389" cy="478" r="8" fill="#2085ff" />
+      <path
+        data-art-pulse
+        d="m92 247 4-12 4 12 12 4-12 4-4 12-4-12-12-4Z"
+        fill="#8753ff"
+      />
     </svg>
   )
 }

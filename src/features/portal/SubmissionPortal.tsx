@@ -6,6 +6,7 @@ import type { PortalClient } from './client'
 import { SignInForm } from './components/SignInForm'
 import { SubmissionForm } from './components/SubmissionForm'
 import { OrganizerDashboard } from './components/OrganizerDashboard'
+import { JudgeDashboard } from './components/JudgeDashboard'
 import { Notice, PortalButton, StatusPill } from './components/PortalUI'
 import { TeamSetup } from './components/TeamSetup'
 import { TeamRoster } from './components/TeamRoster'
@@ -16,12 +17,14 @@ function Workspace({
   client,
   user,
   review,
+  judge,
   onDirtyChange,
   dirty,
 }: {
   client: PortalClient
   user: User
   review: boolean
+  judge: boolean
   onDirtyChange: (dirty: boolean) => void
   dirty: boolean
 }) {
@@ -92,24 +95,51 @@ function Workspace({
         </a>
       </div>
     )
+  if (judge && !data.isJudge && !data.isOrganizer)
+    return (
+      <div className="space-y-4">
+        <Notice error>
+          This account does not have judge access. Ask the organisers to add
+          your account to the judging panel.
+        </Notice>
+        <a
+          href="/portal/"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline"
+        >
+          Go to my team workspace
+        </a>
+      </div>
+    )
   return (
     <div className="space-y-6">
-      {!review && (
+      {!review && !judge && (
         <PortalProgress
           stage={
             !data.team ? 1 : data.submission?.status === 'submitted' ? 3 : 2
           }
         />
       )}
-      {data.isOrganizer && (
-        <a
-          href={review ? '/portal/' : '/portal/review/'}
-          className="inline-flex min-h-11 items-center text-sm text-brand underline"
-        >
-          {review ? 'Open my team entry' : 'Open organiser review'}
-        </a>
-      )}
-      {review ? (
+      <div className="flex flex-wrap gap-4">
+        {data.isOrganizer && (
+          <a
+            href={review ? '/portal/' : '/portal/review/'}
+            className="inline-flex min-h-11 items-center text-sm text-brand underline"
+          >
+            {review ? 'Open my team entry' : 'Open organiser review'}
+          </a>
+        )}
+        {(data.isJudge || data.isOrganizer) && (
+          <a
+            href={judge ? '/portal/' : '/portal/judge/'}
+            className="inline-flex min-h-11 items-center text-sm text-brand underline"
+          >
+            {judge ? 'Open my team entry' : 'Open judging workspace'}
+          </a>
+        )}
+      </div>
+      {judge ? (
+        <JudgeDashboard client={client} user={user} />
+      ) : review ? (
         <OrganizerDashboard client={client} initialSettings={data.settings} />
       ) : data.team ? (
         <>
@@ -229,7 +259,13 @@ function Workspace({
   )
 }
 
-export function SubmissionPortal({ review = false }: { review?: boolean }) {
+export function SubmissionPortal({
+  review = false,
+  judge = false,
+}: {
+  review?: boolean
+  judge?: boolean
+}) {
   const auth = usePortalAuth()
   const [signOutError, setSignOutError] = useState('')
   const [signingOut, setSigningOut] = useState(false)
@@ -270,16 +306,16 @@ export function SubmissionPortal({ review = false }: { review?: boolean }) {
       setSigningOut(false)
     }
   }
+  const returnPath = judge
+    ? '/portal/judge/'
+    : review
+      ? '/portal/review/'
+      : '/portal/'
   return (
     <div className="space-y-6">
       {auth.error && <Notice error>{auth.error}</Notice>}
       {!session ? (
-        <>
-          <SignInForm
-            client={client}
-            returnPath={review ? '/portal/review/' : '/portal/'}
-          />
-        </>
+        <SignInForm client={client} returnPath={returnPath} />
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-canvas px-4 py-3 sm:px-5">
@@ -302,6 +338,7 @@ export function SubmissionPortal({ review = false }: { review?: boolean }) {
             client={client}
             user={session.user}
             review={review}
+            judge={judge}
             onDirtyChange={setDirty}
             dirty={dirty}
           />

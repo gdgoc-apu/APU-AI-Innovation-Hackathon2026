@@ -16,8 +16,13 @@ const otherLinks = communityLinks.filter((link) => link.platform !== 'discord')
     <a href="/" class="text-sm font-medium text-brand underline">
       Back to home
     </a>
-    <h1 class={`${heading} mt-8`}>Build with the community.</h1>
-    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-ink/70">
+    <h1 data-page-intro class={`${heading} mt-8`}>
+      Build with the community.
+    </h1>
+    <p
+      data-page-intro
+      class="mt-6 max-w-2xl text-lg leading-relaxed text-ink/70"
+    >
       Connect with GDGOC APU, find teammates, and stay up to date with the
       hackathon.
     </p>
@@ -25,6 +30,7 @@ const otherLinks = communityLinks.filter((link) => link.platform !== 'discord')
     <div class="my-12 grid gap-6 md:grid-cols-2 md:gap-8">
       {discord && (
         <section
+          data-reveal-item
           aria-labelledby={`community-${discord.platform}`}
           class="rounded-2xl border border-brand/20 bg-panel-blue/50 p-7"
         >
@@ -52,6 +58,7 @@ const otherLinks = communityLinks.filter((link) => link.platform !== 'discord')
       )}
       {otherLinks.map((link) => (
         <section
+          data-reveal-item
           aria-labelledby={`community-${link.platform}`}
           class="rounded-2xl border border-ink/10 p-7"
         >

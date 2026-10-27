@@ -26,6 +26,7 @@ export function Section({
       <div className={bleed ? container : undefined}>
         <h2
           id={`${id}-title`}
+          data-reveal-heading={hideTitle ? undefined : ''}
           className={
             hideTitle ? 'sr-only' : `${heading} mb-10 max-w-3xl md:mb-14`
           }

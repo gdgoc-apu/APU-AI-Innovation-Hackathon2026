@@ -10,6 +10,7 @@ For an event with 100–300 registered users, begin with a static host such as C
 
 - `/portal/`: individual Google/email accounts, team creation and invite links, a shared roster and saved project, one leader-managed entry per team, private PDF up to 10 MB, and a locked final receipt.
 - `/portal/review/`: the same authentication, organiser-only review, status filtering, pagination, PDF downloads, and a database-controlled submission window/deadline.
+- `/portal/judge/`: authorised judge accounts can open submitted projects, download decks, and leave one private comment with an optional score (1–10) per project. Teams cannot read judge comments. Organisers can read all comments in review.
 - Final entries cannot be edited or deleted by captains. Organisers can review entries but cannot modify a captain’s project through the frontend.
 - Draft saves use a version check to detect stale tabs. Completed draft saves are retained if a later upload or final-submit step fails.
 - Replacements create immutable PDF object paths; the old unlinked draft file is then removed. Final files cannot be overwritten. Failed or interrupted uploads may leave unlinked objects for an organiser to clean up after the event.
@@ -26,6 +27,16 @@ The schema creates `portal_settings`, `portal_organizers`, `submissions`, and a 
 ### Enable individual team accounts
 
 After `portal.sql` is installed, review and run **`supabase/schemas/teams.sql` once**, using the SQL Editor as the project owner. This is a transactional upgrade for the original portal, and is also required on a fresh project. Do not rerun `portal.sql` to upgrade. Subsequent changes should use reviewed declarative-schema diffs/migrations.
+
+### Enable judging comments
+
+After `teams.sql`, review and run **`supabase/schemas/judges.sql` once**. Then provision each judge by inserting their Auth user UUID:
+
+```sql
+insert into public.portal_judges (user_id) values ('JUDGE-USER-UUID');
+```
+
+Judges sign in at `/portal/judge/`. Do not put judge status in Auth user metadata; the `portal_judges` table is the authorization source.
 
 The upgrade adds teams and membership, backfills one team for every existing submission owner, and preserves existing submission IDs, ownership, status, and file paths. Existing leaders start with the roster name “Team leader”; roster names are participant-entered display names, not verified identities. Team names are set on creation; leader transfer, renaming, removal by a leader, and team deletion are not implemented. Contact organisers to correct a locked roster or account issue. Team size/eligibility rules need confirmed event rules before enforcing limits.
 
@@ -77,7 +88,9 @@ Enable email sign-in. Set Auth's Site URL to the public site's HTTPS origin. Add
 ```text
 https://YOUR-DOMAIN/portal/
 https://YOUR-DOMAIN/portal/review/
+https://YOUR-DOMAIN/portal/judge/
 http://localhost:4321/portal/
+http://localhost:4321/portal/judge/
 http://localhost:4321/portal/review/
 http://127.0.0.1:4321/portal/
 http://127.0.0.1:4321/portal/review/

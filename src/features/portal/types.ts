@@ -39,6 +39,16 @@ export type TeamMember = {
   joined_at: string
 }
 
+export type SubmissionComment = {
+  id: string
+  submission_id: string
+  author_id: string
+  body: string
+  score: number | null
+  created_at: string
+  updated_at: string
+}
+
 type Table<Row, Insert, Update> = {
   Row: Row
   Insert: Insert
@@ -63,8 +73,16 @@ export type Database = {
         Partial<Omit<PortalSettings, 'id'>>
       >
       portal_organizers: Table<{ user_id: string }, { user_id: string }, never>
+      portal_judges: Table<{ user_id: string }, { user_id: string }, never>
       portal_teams: Table<PortalTeam, never, never>
       portal_team_members: Table<TeamMember, never, never>
+      submission_comments: Table<
+        SubmissionComment,
+        Pick<SubmissionComment, 'submission_id' | 'author_id' | 'body'> & {
+          score?: number | null
+        },
+        Partial<Pick<SubmissionComment, 'body' | 'score'>>
+      >
     }
     Views: Record<string, never>
     Functions: {

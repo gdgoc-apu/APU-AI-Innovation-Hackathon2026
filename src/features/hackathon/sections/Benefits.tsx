@@ -3,7 +3,10 @@ import { Section } from '../../../components/ui/Section'
 export function Benefits() {
   return (
     <Section id="community" title="Come curious. Leave capable.">
-      <p className="-mt-6 mb-10 max-w-2xl text-base leading-relaxed text-ink/65 md:-mt-8 md:mb-12 md:text-lg">
+      <p
+        data-reveal-support
+        className="-mt-6 mb-10 max-w-2xl text-base leading-relaxed text-ink/65 md:-mt-8 md:mb-12 md:text-lg"
+      >
         What you take away from a weekend with GDGOC APU.
       </p>
       <ul className="grid gap-10 md:grid-cols-3 md:gap-12">

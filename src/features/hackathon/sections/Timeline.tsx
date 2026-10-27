@@ -65,6 +65,8 @@ const timelineScript = `(() => {
 
   // Scroll travel: pin the stage while the page scrolls past a runway as tall
   // as the hidden overflow, and map that vertical distance onto the track.
+  // Runs on every viewport — including large screens — so vertical scroll
+  // advances the timeline before the next section, same as on mobile.
   const runway = root.querySelector('[data-runway]')
   const stage = root.querySelector('[data-stage]')
   const header = document.querySelector('header')
@@ -81,24 +83,39 @@ const timelineScript = `(() => {
     Object.assign(track.style, { overflowX: '', scrollSnapType: '' })
     runway.style.height = ''
     offset = header ? header.offsetHeight : 0
-    max = track.scrollWidth - track.clientWidth
-    if (max <= 0 || stage.offsetHeight > innerHeight - offset) return (max = 0)
+    // Force a reflow so scrollWidth reflects the full milestone row.
+    void track.offsetWidth
+    max = Math.max(0, track.scrollWidth - track.clientWidth)
+    if (max <= 0) return
+    const view = Math.max(innerHeight - offset, stage.scrollHeight)
     Object.assign(stage.style, {
       position: 'sticky',
       top: offset + 'px',
-      minHeight: innerHeight - offset + 'px',
+      minHeight: view + 'px',
     })
     Object.assign(track.style, { overflowX: 'hidden', scrollSnapType: 'none' })
     runway.style.height = stage.offsetHeight + max + 'px'
     update()
   }
   let queued = false
+  let layoutTimer = 0
+  const scheduleLayout = () => {
+    clearTimeout(layoutTimer)
+    layoutTimer = setTimeout(layout, 50)
+  }
   addEventListener('scroll', () => {
     if (queued) return
     queued = true
     requestAnimationFrame(() => ((queued = false), update()))
   }, { passive: true })
-  addEventListener('resize', layout)
+  addEventListener('resize', scheduleLayout)
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(scheduleLayout).observe(track)
+  }
+  addEventListener('load', scheduleLayout)
+  // After fonts / reveal animations settle, remeasure horizontal overflow.
+  requestAnimationFrame(() => requestAnimationFrame(layout))
+  setTimeout(layout, 400)
   layout()
 })()`
 
@@ -137,6 +154,7 @@ export function Timeline({ hideTitle = false }: { hideTitle?: boolean }) {
                 <li
                   key={item.id}
                   data-milestone
+                  data-reveal-item
                   data-start={item.dateTime.slice(0, 10)}
                   data-end={item.end}
                   className="group relative row-span-3 grid snap-start grid-rows-subgrid"
