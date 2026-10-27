@@ -5,7 +5,15 @@ import hooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 
 export default defineConfig(
-  { ignores: ['dist/**', 'node_modules/**', '.astro/**', '.npm-cache/**'] },
+  {
+    ignores: [
+      'dist/**',
+      'api/dist/**',
+      'node_modules/**',
+      '.astro/**',
+      '.npm-cache/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

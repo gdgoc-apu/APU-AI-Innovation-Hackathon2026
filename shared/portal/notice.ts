@@ -1,0 +1,15 @@
+export const privacyNotice = {
+  title: 'What we collect and why',
+  summary:
+    'We collect your name as per IC/passport, university, course, year of study and WhatsApp number to run the hackathon, contact your team, and verify eligibility. Your account email is taken from sign-in and cannot be edited here.',
+  storage:
+    'A resume is optional. If you add one, it is stored in the portal’s own private storage — not in Google Drive — and only the organisers can open it.',
+  consentLabel:
+    'I agree to the data privacy notice above and confirm these details are accurate.',
+} as const
+
+export const profileWording = {
+  stepTitle: 'Add your details',
+  stepIntro:
+    'Everyone on a team fills this in once for themselves. Your leader does not need to enter your information.',
+} as const

@@ -1,4 +1,4 @@
--- Apply ONCE after portal.sql. Also upgrades the original captain-only schema.
+-- Apply ONCE after portal.sql and profiles.sql. Also upgrades the original captain-only schema.
 -- Transactional: existing submissions/files remain owned by their original leader.
 begin;
 create schema if not exists portal_private;
@@ -9,12 +9,13 @@ create table public.portal_teams (
   id uuid primary key default gen_random_uuid(),
   leader_id uuid not null unique references auth.users(id) on delete restrict,
   name text not null check (char_length(btrim(name)) between 2 and 80),
+  track_id text not null default '' check (track_id in ('', 'human', 'campus', 'open')),
   created_at timestamptz not null default statement_timestamp()
 );
+-- A membership row requires a profile: names are read from the profile, never typed here.
 create table public.portal_team_members (
-  user_id uuid primary key references auth.users(id) on delete restrict,
+  user_id uuid primary key references public.portal_profiles(user_id) on delete restrict,
   team_id uuid not null references public.portal_teams(id) on delete cascade,
-  display_name text not null check (char_length(btrim(display_name)) between 2 and 80),
   joined_at timestamptz not null default statement_timestamp()
 );
 create index portal_team_members_team_idx on public.portal_team_members(team_id);
@@ -45,28 +46,34 @@ create policy roster_read on public.portal_team_members for select to authentica
     select 1 from public.portal_organizers where user_id = (select auth.uid())));
 
 -- Preserve all existing captain submissions, including locked entries.
+-- Only leaders who finished the details step keep a team, because a membership row
+-- now requires a profile. Everyone else re-registers through that step.
 insert into public.portal_teams(leader_id, name)
-  select owner_id, case when char_length(btrim(team_name)) >= 2 then btrim(team_name) else 'My team' end
-  from public.submissions;
-insert into public.portal_team_members(user_id, team_id, display_name)
-  select leader_id, id, 'Team leader' from public.portal_teams;
+  select s.owner_id, case when char_length(btrim(s.team_name)) >= 2 then btrim(s.team_name) else 'My team' end
+  from public.submissions s
+  join public.portal_profiles p on p.user_id = s.owner_id;
+insert into public.portal_team_members(user_id, team_id)
+  select leader_id, id from public.portal_teams;
 
 -- Atomic membership changes need elevated writes because clients have NO table
 -- write grants. These narrowly scoped private functions authenticate every caller;
 -- public API wrappers below stay SECURITY INVOKER. Never expose portal_private.
-create function portal_private.create_team(team_name text, member_name text) returns uuid
+create function portal_private.create_team(team_name text, track_id text) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare caller uuid := auth.uid(); result uuid;
 begin
   if caller is null or coalesce(auth.jwt()->>'is_anonymous', 'false') = 'true' then
     raise exception 'Sign in with a participant account.' using errcode = '42501';
   end if;
+  if not exists(select 1 from public.portal_profiles where user_id = caller) then
+    raise exception 'Add your details before creating a team.' using errcode = '42501';
+  end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(caller::text, 0));
   if exists(select 1 from public.portal_team_members where user_id = caller) then
     raise exception 'You already belong to a team.' using errcode = '23505';
   end if;
-  insert into public.portal_teams(leader_id, name) values (caller, btrim(team_name)) returning id into result;
-  insert into public.portal_team_members(user_id, team_id, display_name) values(caller, result, btrim(member_name));
+  insert into public.portal_teams(leader_id, name, track_id) values (caller, btrim(team_name), track_id) returning id into result;
+  insert into public.portal_team_members(user_id, team_id) values(caller, result);
   return result;
 end;
 $$;
@@ -87,12 +94,15 @@ begin
   return result;
 end;
 $$;
-create function portal_private.join_team(invite_token uuid, member_name text) returns uuid
+create function portal_private.join_team(invite_token uuid) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare caller uuid := auth.uid(); team uuid; leader uuid;
 begin
   if caller is null or coalesce(auth.jwt()->>'is_anonymous', 'false') = 'true' then
     raise exception 'Sign in with a participant account.' using errcode = '42501';
+  end if;
+  if not exists(select 1 from public.portal_profiles where user_id = caller) then
+    raise exception 'Add your details before joining a team.' using errcode = '42501';
   end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(caller::text, 0));
   select t.id, t.leader_id into team, leader from public.portal_teams t
@@ -105,7 +115,7 @@ begin
   if exists(select 1 from public.portal_team_members where user_id = caller) then
     raise exception 'You already belong to a team.' using errcode = '23505';
   end if;
-  insert into public.portal_team_members(user_id, team_id, display_name) values(caller, team, btrim(member_name));
+  insert into public.portal_team_members(user_id, team_id) values(caller, team);
   return team;
 end;
 $$;
@@ -125,18 +135,18 @@ begin
   delete from public.portal_team_members where user_id = caller;
 end;
 $$;
-revoke all on function portal_private.create_team(text,text), portal_private.rotate_invite(), portal_private.join_team(uuid,text), portal_private.leave_team() from public, anon;
-grant execute on function portal_private.create_team(text,text), portal_private.rotate_invite(), portal_private.join_team(uuid,text), portal_private.leave_team() to authenticated;
-create function public.portal_create_team(team_name text, member_name text) returns uuid
-language sql security invoker set search_path = '' as $$ select portal_private.create_team(team_name, member_name); $$;
+revoke all on function portal_private.create_team(text,text), portal_private.rotate_invite(), portal_private.join_team(uuid), portal_private.leave_team() from public, anon;
+grant execute on function portal_private.create_team(text,text), portal_private.rotate_invite(), portal_private.join_team(uuid), portal_private.leave_team() to authenticated;
+create function public.portal_create_team(team_name text, track_id text) returns uuid
+language sql security invoker set search_path = '' as $$ select portal_private.create_team(team_name, track_id); $$;
 create function public.portal_rotate_invite() returns uuid
 language sql security invoker set search_path = '' as $$ select portal_private.rotate_invite(); $$;
-create function public.portal_join_team(invite_token uuid, member_name text) returns uuid
-language sql security invoker set search_path = '' as $$ select portal_private.join_team(invite_token, member_name); $$;
+create function public.portal_join_team(invite_token uuid) returns uuid
+language sql security invoker set search_path = '' as $$ select portal_private.join_team(invite_token); $$;
 create function public.portal_leave_team() returns void
 language sql security invoker set search_path = '' as $$ select portal_private.leave_team(); $$;
-revoke all on function public.portal_create_team(text,text), public.portal_rotate_invite(), public.portal_join_team(uuid,text), public.portal_leave_team() from public, anon;
-grant execute on function public.portal_create_team(text,text), public.portal_rotate_invite(), public.portal_join_team(uuid,text), public.portal_leave_team() to authenticated;
+revoke all on function public.portal_create_team(text,text), public.portal_rotate_invite(), public.portal_join_team(uuid), public.portal_leave_team() from public, anon;
+grant execute on function public.portal_create_team(text,text), public.portal_rotate_invite(), public.portal_join_team(uuid), public.portal_leave_team() to authenticated;
 
 drop policy submissions_read on public.submissions;
 create policy submissions_read on public.submissions for select to authenticated
@@ -172,3 +182,50 @@ create policy deck_team_read on storage.objects for select to authenticated
     where s.deck_path = storage.objects.name and t.id = (select portal_private.my_team())
   ));
 commit;
+
+-- Teammates may see each other's name so a roster can show who is on the team.
+create policy profiles_read_teammates on public.portal_profiles for select to authenticated
+  using (exists (
+    select 1 from public.portal_team_members m
+    where m.user_id = public.portal_profiles.user_id
+      and m.team_id = (select portal_private.my_team())
+  ));
+
+-- Read the current invite without rotating it, so a leader can copy the link again.
+create function portal_private.current_invite() returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare caller uuid := auth.uid(); team uuid; result uuid;
+begin
+  if caller is null or coalesce(auth.jwt()->>'is_anonymous', 'false') = 'true' then
+    raise exception 'Sign in with a participant account.' using errcode = '42501';
+  end if;
+  select id into team from public.portal_teams where leader_id = caller;
+  if team is null then
+    raise exception 'Only a team leader has an invite link.' using errcode = '42501';
+  end if;
+  select token into result from portal_private.team_invites
+    where team_id = team and expires_at > statement_timestamp();
+  return result;
+end;
+$$;
+
+-- Show what a link joins without joining anything.
+create function portal_private.invite_preview(invite_token uuid)
+returns table(team_name text, track_id text)
+language sql stable security definer set search_path = '' as $$
+  select t.name, t.track_id
+  from public.portal_teams t
+  join portal_private.team_invites i on i.team_id = t.id
+  where i.token = invite_token and i.expires_at > statement_timestamp();
+$$;
+
+revoke all on function portal_private.current_invite(), portal_private.invite_preview(uuid) from public, anon;
+grant execute on function portal_private.current_invite(), portal_private.invite_preview(uuid) to authenticated;
+
+create function public.portal_current_invite() returns uuid
+language sql security invoker set search_path = '' as $$ select portal_private.current_invite(); $$;
+create function public.portal_invite_preview(invite_token uuid)
+returns table(team_name text, track_id text)
+language sql security invoker set search_path = '' as $$ select * from portal_private.invite_preview(invite_token); $$;
+revoke all on function public.portal_current_invite(), public.portal_invite_preview(uuid) from public, anon;
+grant execute on function public.portal_current_invite(), public.portal_invite_preview(uuid) to authenticated;

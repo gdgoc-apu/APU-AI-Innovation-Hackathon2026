@@ -1,0 +1,309 @@
+export type ProblemStatementId = 'human' | 'campus' | 'open'
+
+export interface ProblemStatement {
+  id: ProblemStatementId
+  title: string
+}
+
+export const problemStatements: readonly ProblemStatement[] = [
+  { id: 'human', title: 'Smart Campus & Student Experience' },
+  { id: 'campus', title: 'Intelligent Automation & Digital Transformation' },
+  { id: 'open', title: 'Data-Driven Research & Intelligent Decision Making' },
+]
+
+export const teamSize = { min: 2, max: 5 } as const
+
+export function isProblemStatementId(
+  value: string,
+): value is ProblemStatementId {
+  return problemStatements.some((statement) => statement.id === value)
+}
+
+export const profileRules = {
+  icName: { minLength: 2, maxLength: 80 },
+  university: { minLength: 2, maxLength: 120 },
+  course: { minLength: 2, maxLength: 120 },
+  studyYear: { min: 1, max: 8 },
+  whatsapp: { pattern: /^\+[1-9][0-9]{7,14}$/, example: '+60123456789' },
+} as const
+
+export interface ProfileFields {
+  icName: string
+  university: string
+  course: string
+  studyYear: string
+  whatsapp: string
+  consented: boolean
+}
+
+export function validateProfileFields(fields: ProfileFields): string[] {
+  const errors: string[] = [
+    ...lengthProblems(
+      'Full name as per IC/passport',
+      fields.icName,
+      profileRules.icName,
+    ),
+    ...lengthProblems('University', fields.university, profileRules.university),
+    ...lengthProblems('Course', fields.course, profileRules.course),
+  ]
+
+  const studyYear = Number(fields.studyYear.trim())
+  if (
+    !/^[0-9]+$/.test(fields.studyYear.trim()) ||
+    studyYear < profileRules.studyYear.min ||
+    studyYear > profileRules.studyYear.max
+  )
+    errors.push(
+      `Year of study must be a whole number from ${profileRules.studyYear.min} to ${profileRules.studyYear.max}.`,
+    )
+
+  if (!profileRules.whatsapp.pattern.test(fields.whatsapp.trim()))
+    errors.push(
+      `WhatsApp number must be in international format, for example ${profileRules.whatsapp.example}.`,
+    )
+
+  if (!fields.consented)
+    errors.push('Confirm that you agree to the data privacy notice.')
+
+  return errors
+}
+
+function lengthProblems(
+  label: string,
+  value: string,
+  rule: { minLength: number; maxLength: number },
+): string[] {
+  const trimmed = value.trim()
+  if (trimmed.length < rule.minLength)
+    return [`${label} must be at least ${rule.minLength} characters.`]
+  if (trimmed.length > rule.maxLength)
+    return [`${label} must be ${rule.maxLength} characters or fewer.`]
+  return []
+}
+
+export const PORTAL_PDF = {
+  maxBytes: 10 * 1024 * 1024,
+  extension: '.pdf',
+  mimeType: 'application/pdf',
+} as const
+
+export type PdfFileProblem = 'not-pdf' | 'too-large' | null
+
+export function pdfFileProblem(file: {
+  name: string
+  size: number
+  type?: string | undefined
+}): PdfFileProblem {
+  if (!file.name.toLowerCase().endsWith(PORTAL_PDF.extension)) return 'not-pdf'
+  if (file.type !== undefined && file.type !== PORTAL_PDF.mimeType)
+    return 'not-pdf'
+  if (file.size === 0 || file.size > PORTAL_PDF.maxBytes) return 'too-large'
+  return null
+}
+
+/** Files above this are uploaded in parts; smaller ones take a single request. */
+
+export type UploadKind = 'deck' | 'resume'
+
+export interface UploadRule {
+  label: string
+  extensions: readonly string[]
+  mimeTypes: readonly string[]
+  maxBytes: number
+}
+
+export const uploadRules: Record<UploadKind, UploadRule> = {
+  deck: {
+    label: 'pitch deck',
+    extensions: [PORTAL_PDF.extension],
+    mimeTypes: [PORTAL_PDF.mimeType],
+    maxBytes: PORTAL_PDF.maxBytes,
+  },
+  resume: {
+    label: 'resume',
+    extensions: [PORTAL_PDF.extension],
+    mimeTypes: [PORTAL_PDF.mimeType],
+    maxBytes: PORTAL_PDF.maxBytes,
+  },
+}
+
+const uploadKinds = Object.keys(uploadRules) as UploadKind[]
+
+export function isUploadKind(value: string): value is UploadKind {
+  return uploadKinds.includes(value as UploadKind)
+}
+
+export type UploadProblem =
+  'unknown-kind' | 'empty' | 'too-large' | 'wrong-type' | null
+
+/** The accepted extension for a file name, or null when the name does not end in one. */
+export function resolveUploadExtension(
+  kind: UploadKind,
+  fileName: string,
+): string | null {
+  const lower = fileName.toLowerCase()
+  return (
+    uploadRules[kind].extensions.find((extension) =>
+      lower.endsWith(extension),
+    ) ?? null
+  )
+}
+
+export function uploadProblem(
+  kind: string,
+  file: { name: string; size: number; type?: string | undefined },
+): UploadProblem {
+  if (!isUploadKind(kind)) return 'unknown-kind'
+  const rule = uploadRules[kind]
+  if (resolveUploadExtension(kind, file.name) === null) return 'wrong-type'
+  if (
+    file.type !== undefined &&
+    file.type !== '' &&
+    !rule.mimeTypes.includes(file.type)
+  )
+    return 'wrong-type'
+  if (file.size === 0) return 'empty'
+  if (file.size > rule.maxBytes) return 'too-large'
+  return null
+}
+
+/** A demo video is a link, so two hosts are allowed: YouTube (watch, short, shorts, embed) and Google Drive files. */
+export const videoLink = {
+  label: 'Demo video link',
+  hint: 'Paste a YouTube or Google Drive link so judges can watch it.',
+} as const
+
+const youtubeHosts = [
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtu.be',
+  'www.youtu.be',
+]
+const driveHosts = ['drive.google.com']
+
+export type VideoLinkProblem = 'unsupported' | null
+
+export function videoLinkProblem(value: string): VideoLinkProblem {
+  const trimmed = value.trim()
+  if (trimmed === '') return null
+  let url: URL
+  try {
+    url = new URL(trimmed)
+  } catch {
+    return 'unsupported'
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:')
+    return 'unsupported'
+  const host = url.hostname.toLowerCase()
+  if (youtubeHosts.includes(host))
+    return youtubeId(url) === null ? 'unsupported' : null
+  if (driveHosts.includes(host))
+    return driveFileId(url) === null ? 'unsupported' : null
+  return 'unsupported'
+}
+
+function youtubeId(url: URL): string | null {
+  if (url.hostname.toLowerCase().endsWith('youtu.be'))
+    return segment(url.pathname, 0)
+  const query = url.searchParams.get('v')
+  if (query !== null && query !== '') return query
+  const [first, second] = url.pathname.split('/').filter((part) => part !== '')
+  if (first === 'shorts' || first === 'embed' || first === 'live')
+    return second ?? null
+  return null
+}
+
+function driveFileId(url: URL): string | null {
+  const parts = url.pathname.split('/').filter((part) => part !== '')
+  const marker = parts.indexOf('d')
+  return marker === -1 ? null : (parts[marker + 1] ?? null)
+}
+
+function segment(pathname: string, index: number): string | null {
+  return pathname.split('/').filter((part) => part !== '')[index] ?? null
+}
+
+/** The entry a team prepares. Field names match the database columns so one shape serves both sides. */
+export type SubmissionDraftFields = {
+  team_name: string
+  project_title: string
+  track_id: string
+  summary: string
+  repository_url: string
+  demo_url: string
+}
+
+export const emptySubmissionDraft: SubmissionDraftFields = {
+  team_name: '',
+  project_title: '',
+  track_id: '',
+  summary: '',
+  repository_url: '',
+  demo_url: '',
+}
+
+export function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return (
+      url.protocol === 'https:' &&
+      !!url.hostname &&
+      !url.username &&
+      !url.password
+    )
+  } catch {
+    return false
+  }
+}
+
+/** Drafts save with almost nothing filled in; only finalising demands the project fields. */
+export function validateSubmissionDraft(
+  draft: SubmissionDraftFields,
+  final = false,
+): string[] {
+  const errors: string[] = []
+  if (draft.team_name.length > 80)
+    errors.push('Team name must be 80 characters or fewer.')
+  if (draft.project_title.length > 120)
+    errors.push('Project title must be 120 characters or fewer.')
+  if (draft.summary.length > 2000)
+    errors.push('Summary must be 2,000 characters or fewer.')
+  if (draft.track_id && !isProblemStatementId(draft.track_id))
+    errors.push('Choose one of the listed challenges.')
+  for (const field of ['repository_url', 'demo_url'] as const) {
+    if (
+      draft[field] &&
+      (!isHttpsUrl(draft[field]) || draft[field].length > 500)
+    )
+      errors.push(
+        `${field === 'repository_url' ? 'Repository' : 'Demo'} must be an HTTPS URL of at most 500 characters, without login credentials.`,
+      )
+  }
+  if (final) {
+    if (draft.team_name.trim().length < 2)
+      errors.push('Enter a team name of at least 2 characters.')
+    if (draft.project_title.trim().length < 3)
+      errors.push('Enter a project title of at least 3 characters.')
+    if (!draft.track_id) errors.push('Choose a challenge.')
+    if (draft.summary.trim().length < 50)
+      errors.push('Write a project summary of at least 50 characters.')
+    if (!draft.repository_url) errors.push('Add your HTTPS repository link.')
+  }
+  return errors
+}
+
+export type SubmissionStatus = 'draft' | 'submitted'
+
+/** A team entry as the database row and the API both return it, so no surface needs a mapper. */
+export type SubmissionFields = SubmissionDraftFields & {
+  id: string
+  owner_id: string
+  deck_path: string | null
+  video_url: string | null
+  status: SubmissionStatus
+  version: number
+  created_at: string
+  updated_at: string
+  submitted_at: string | null
+}

@@ -12,31 +12,54 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run typecheck && npm run lint && npm run format:check",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "check": "npm run typecheck && npm run typecheck:api && npm run lint && npm run format:check",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "build:api": "tsc -p api/tsconfig.json",
+    "typecheck:api": "tsc -p api/tsconfig.json --noEmit",
+    "start:api": "node --env-file-if-exists=.env api/dist/api/src/main.js",
+    "test:api": "npm run build:api && node --test api/dist/api/test/*.test.js"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.1",
+    "@aws-sdk/client-s3": "^3.1157.0",
+    "@aws-sdk/s3-request-presigner": "^3.1157.0",
+    "@nestjs/common": "^12.2.0",
+    "@nestjs/core": "^12.2.0",
+    "@nestjs/platform-express": "^12.2.0",
     "@supabase/supabase-js": "2.118.0",
+    "@uppy/aws-s3": "^6.3.0",
+    "@uppy/core": "^6.3.0",
+    "@uppy/drag-drop": "^6.0.1",
+    "@uppy/react": "^6.1.0",
     "astro": "^7.4.2",
     "gsap": "^3.15.0",
+    "ioredis": "^5.11.1",
+    "jsonwebtoken": "^9.0.3",
+    "jwks-rsa": "^4.1.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@electric-sql/pglite": "0.5.12",
     "@eslint/js": "^9.19.0",
+    "@nestjs/testing": "^12.2.0",
     "@tailwindcss/vite": "^4.0.0",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/supertest": "^7.2.1",
     "eslint": "^9.19.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "globals": "^15.14.0",
     "jiti": "^2.4.2",
     "prettier": "^3.4.2",
     "prettier-plugin-astro": "^1.1.2",
+    "supertest": "^7.3.1",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.22.0"
@@ -44,5 +67,8 @@
   "engines": {
     "node": ">=22.23.4",
     "npm": ">=9.6.5"
+  },
+  "overrides": {
+    "multer": "^2.5.0"
   }
 }
