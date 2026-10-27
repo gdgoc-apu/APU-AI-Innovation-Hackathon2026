@@ -100,7 +100,9 @@ export function Prizes() {
         <p className="prize-total__amount font-display">
           RM{prizePool.toLocaleString('en-MY')}
         </p>
-        <p className="mt-4 text-lg text-ink/70 sm:text-xl">in cash prizes</p>
+        <p className="mt-3 text-base text-ink/65 sm:mt-4 sm:text-xl">
+          in cash prizes across five awards
+        </p>
       </div>
       <ol className="prize-podium" aria-label="Top three cash prizes">
         {podium.map((award) => (

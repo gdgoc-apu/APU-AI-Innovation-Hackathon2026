@@ -10,11 +10,11 @@ export function FinalCTA() {
     >
       <div
         data-reveal-item
-        className="relative isolate overflow-hidden rounded-2xl bg-[#edf2ff] px-7 py-12 md:px-14 md:py-16"
+        className="relative isolate overflow-hidden rounded-2xl bg-panel-blue/70 px-7 py-12 md:px-14 md:py-16"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -bottom-24 -z-10 size-80 rounded-full border-[40px] border-[#d7ddff] sm:size-96"
+          className="pointer-events-none absolute -right-16 -bottom-24 -z-10 size-80 rounded-full border-[40px] border-brand/15 sm:size-96"
         />
         <BrandLogo />
         <h2 id="register-title" className={`${heading} mt-10 max-w-2xl`}>
@@ -23,16 +23,16 @@ export function FinalCTA() {
           <span className="text-brand">Let’s build it.</span>
         </h2>
         <p className="mt-6 mb-8 max-w-lg leading-relaxed text-ink/75">
-          Registration is open. Register through our Google Form to take part in
-          the hackathon.
+          Registration is open. Complete the Google Form to join the hackathon —
+          signing in to the workspace does not register your team.
         </p>
         <Registration />
-        <p className="mt-5 text-sm leading-relaxed text-ink/75">
+        <p className="mt-6 max-w-lg text-sm leading-relaxed text-ink/70">
           Already registered?{' '}
-          <a href="/portal/" className="font-medium text-brand underline">
+          <a href="/portal/" className="font-semibold text-brand underline">
             Open your team workspace
           </a>{' '}
-          to manage your team and project submission.
+          to create a team and submit your project.
         </p>
       </div>
     </section>

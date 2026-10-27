@@ -3,6 +3,7 @@ import type { PortalClient } from '../client'
 import type { Submission } from '../types'
 import { formatDeadline, isHttpsUrl, trackOptions } from '../validation'
 import { DeckDownload } from './DeckDownload'
+import { StatusPill } from './PortalUI'
 
 export function SubmissionReceipt({
   client,
@@ -21,13 +22,12 @@ export function SubmissionReceipt({
       className="space-y-8 rounded-2xl border border-ink/15 bg-white p-6 md:p-8"
     >
       <div className="border-b border-ink/15 pb-6">
-        <span
-          role="status"
-          className="inline-flex rounded-full bg-panel-green px-3 py-1 text-sm font-medium text-leaf"
-        >
-          {entry.status === 'submitted'
-            ? 'Submitted and locked'
-            : 'Saved team draft · read only'}
+        <span role="status">
+          <StatusPill tone={entry.status === 'submitted' ? 'success' : 'brand'}>
+            {entry.status === 'submitted'
+              ? 'Submitted and locked'
+              : 'Saved team draft · read only'}
+          </StatusPill>
         </span>
         <h2
           id="receipt-title"

@@ -5,12 +5,12 @@ export function FAQ() {
     <Section id="faq" title="Questions, answered.">
       <div className="divide-y divide-ink/15 border-y border-ink/15">
         {faqs.map((faq) => (
-          <details data-reveal-item key={faq.id} className="group py-6">
-            <summary className="min-h-11 cursor-pointer content-center rounded-sm pr-4 text-lg font-medium marker:text-brand hover:text-brand">
+          <details data-reveal-item key={faq.id} className="group py-5 md:py-6">
+            <summary className="min-h-11 cursor-pointer content-center rounded-sm pr-4 text-base font-medium transition-colors marker:text-brand hover:text-brand md:text-lg">
               {faq.question}
             </summary>
             <div className="faq-answer overflow-hidden">
-              <p className="max-w-3xl pt-5 pb-1 leading-relaxed text-ink/65">
+              <p className="max-w-3xl pt-4 pb-1 leading-relaxed text-ink/65 md:pt-5">
                 {faq.answer}
               </p>
             </div>

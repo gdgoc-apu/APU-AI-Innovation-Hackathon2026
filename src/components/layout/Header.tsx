@@ -165,13 +165,17 @@ export function Header({
             <a
               href="/"
               onClick={() => setOpen(false)}
-              className="min-h-11 py-3 text-sm font-medium text-ink/75 hover:text-brand"
+              className="inline-flex min-h-11 items-center rounded-sm py-3 text-sm font-semibold text-brand transition-colors hover:text-ink xl:hidden"
             >
-              Back to hackathon
+              ← Back to hackathon
             </a>
           )}
           {!isPortal && (
-            <div className="mt-3 xl:hidden">
+            <div className="mt-4 space-y-2 border-t border-ink/10 pt-4 xl:hidden">
+              <p className="text-xs leading-relaxed text-ink/55">
+                Register for the event first. Sign in later for your team
+                workspace.
+              </p>
               <ActionLink
                 href={
                   registration.status === 'open'
@@ -185,8 +189,9 @@ export function Header({
                     : undefined
                 }
                 onClick={() => setOpen(false)}
+                className="w-full"
               >
-                Register your team
+                Register now
                 <span className="sr-only">
                   {registration.status === 'open'
                     ? ' (opens in a new tab)'
@@ -197,10 +202,23 @@ export function Header({
           )}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-0 xl:gap-3">
+          {isPortal ? (
+            <a
+              href="/"
+              className="hidden min-h-11 items-center rounded-full border border-ink/15 px-4 text-sm font-semibold text-ink/75 transition-colors hover:border-brand hover:text-brand xl:inline-flex"
+            >
+              ← Hackathon
+            </a>
+          ) : null}
           <a
             href={isPortal ? '#portal-content' : '/portal/'}
             aria-current={isPortal ? 'page' : undefined}
-            className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold transition-colors ${isPortal ? 'bg-[#edf2ff] text-brand' : 'border border-ink/20 text-ink hover:border-brand hover:text-brand'}`}
+            title={
+              signedIn
+                ? 'Open your team workspace'
+                : 'Sign in to your team workspace'
+            }
+            className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold transition-colors duration-200 active:scale-[0.98] motion-reduce:active:scale-100 ${isPortal ? 'bg-panel-blue text-brand' : 'border border-ink/20 text-ink hover:border-brand hover:text-brand'}`}
             onClick={() => setOpen(false)}
           >
             {signedIn ? 'Workspace' : 'Sign in'}
@@ -234,7 +252,7 @@ export function Header({
             aria-controls="primary-menu"
             aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
             onClick={() => setOpen((value) => !value)}
-            className="flex size-11 items-center justify-center rounded-full border border-ink/20 text-ink xl:hidden"
+            className="flex size-11 items-center justify-center rounded-full border border-ink/20 text-ink transition-colors hover:border-brand hover:text-brand xl:hidden"
           >
             <svg
               aria-hidden="true"

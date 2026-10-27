@@ -6,7 +6,7 @@ import type { PortalClient } from './client'
 import { SignInForm } from './components/SignInForm'
 import { SubmissionForm } from './components/SubmissionForm'
 import { OrganizerDashboard } from './components/OrganizerDashboard'
-import { Notice, PortalButton } from './components/PortalUI'
+import { Notice, PortalButton, StatusPill } from './components/PortalUI'
 import { TeamSetup } from './components/TeamSetup'
 import { TeamRoster } from './components/TeamRoster'
 import { SubmissionReceipt } from './components/SubmissionReceipt'
@@ -70,7 +70,13 @@ function Workspace({
         </PortalButton>
       </div>
     )
-  if (!data) return <Notice>Loading your workspace…</Notice>
+  if (!data)
+    return (
+      <div className="space-y-3" aria-busy="true">
+        <Notice>Loading your workspace…</Notice>
+        <div className="h-24 animate-pulse rounded-2xl bg-ink/5" />
+      </div>
+    )
   if (review && !data.isOrganizer)
     return (
       <div className="space-y-4">
@@ -107,44 +113,61 @@ function Workspace({
         <OrganizerDashboard client={client} initialSettings={data.settings} />
       ) : data.team ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2
-                ref={workspaceTitle}
-                tabIndex={-1}
-                className="scroll-mt-28 break-words text-2xl font-semibold tracking-tight"
+          <div className="sticky top-20 z-20 -mx-1 space-y-4 border-b border-ink/10 bg-canvas/95 px-1 py-4 backdrop-blur-sm md:static md:z-auto md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <StatusPill
+                    tone={
+                      data.submission?.status === 'submitted'
+                        ? 'success'
+                        : 'brand'
+                    }
+                  >
+                    {data.submission?.status === 'submitted'
+                      ? 'Submitted'
+                      : 'In progress'}
+                  </StatusPill>
+                </div>
+                <h2
+                  ref={workspaceTitle}
+                  tabIndex={-1}
+                  className="scroll-mt-28 break-words text-2xl font-semibold tracking-tight"
+                >
+                  {data.team.name}
+                </h2>
+                <p className="mt-1 text-sm text-ink/70">
+                  {data.submission?.status === 'submitted'
+                    ? 'Your final entry is received. You can view your project and team below.'
+                    : data.team.leader_id === user.id
+                      ? 'Prepare the entry and invite your teammates.'
+                      : 'You’re on the team. Your leader manages the final entry.'}
+                </p>
+              </div>
+              <div
+                role="group"
+                aria-label="Workspace views"
+                className="flex w-full rounded-full border border-ink/15 bg-white p-1 sm:w-auto"
               >
-                {data.team.name}
-              </h2>
-              <p className="mt-1 text-sm text-ink/70">
-                {data.submission?.status === 'submitted'
-                  ? 'Your final entry is received. You can view your project and team below.'
-                  : data.team.leader_id === user.id
-                    ? 'Your next step: prepare the entry and invite your teammates.'
-                    : 'You’re on the team. Your leader manages the final entry.'}
-              </p>
-            </div>
-            <div
-              role="group"
-              aria-label="Workspace views"
-              className="flex rounded-full border border-ink/20 p-1"
-            >
-              <PortalButton
-                variant={view === 'project' ? 'primary' : 'secondary'}
-                aria-pressed={view === 'project'}
-                aria-controls="workspace-project"
-                onClick={() => setView('project')}
-              >
-                Project
-              </PortalButton>
-              <PortalButton
-                variant={view === 'team' ? 'primary' : 'secondary'}
-                aria-pressed={view === 'team'}
-                aria-controls="workspace-team"
-                onClick={() => setView('team')}
-              >
-                Team ({data.members.length})
-              </PortalButton>
+                <PortalButton
+                  variant={view === 'project' ? 'primary' : 'secondary'}
+                  aria-pressed={view === 'project'}
+                  aria-controls="workspace-project"
+                  onClick={() => setView('project')}
+                  className="min-h-11 flex-1 px-4 sm:flex-none"
+                >
+                  Project
+                </PortalButton>
+                <PortalButton
+                  variant={view === 'team' ? 'primary' : 'secondary'}
+                  aria-pressed={view === 'team'}
+                  aria-controls="workspace-team"
+                  onClick={() => setView('team')}
+                  className="min-h-11 flex-1 px-4 sm:flex-none"
+                >
+                  Team ({data.members.length})
+                </PortalButton>
+              </div>
             </div>
           </div>
           <div id="workspace-team" hidden={view !== 'team'}>
@@ -259,7 +282,7 @@ export function SubmissionPortal({ review = false }: { review?: boolean }) {
         </>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-ink/15 pb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-canvas px-4 py-3 sm:px-5">
             <p className="min-w-0 break-all text-sm text-ink/70">
               Signed in as{' '}
               <span className="font-medium text-ink">{session.user.email}</span>
@@ -268,6 +291,7 @@ export function SubmissionPortal({ review = false }: { review?: boolean }) {
               variant="secondary"
               onClick={() => void signOut()}
               disabled={signingOut}
+              className="min-h-11"
             >
               {signingOut ? 'Signing out…' : 'Sign out'}
             </PortalButton>

@@ -18,41 +18,33 @@ export function Hero() {
         <div className="hero-wash__pink" />
       </div>
       <div
-        className={`${container} grid min-h-[76svh] items-center gap-6 py-12 md:py-16 lg:grid-cols-[1.15fr_1fr]`}
+        className={`${container} grid min-h-[72svh] items-center gap-8 py-14 md:py-20 lg:grid-cols-[1.15fr_1fr] lg:gap-12`}
       >
         <div className="relative z-10">
+          <p className="mb-5 text-sm font-medium tracking-wide text-ink/55">
+            GDG on Campus · Asia Pacific University
+          </p>
           <h1
             id="event-title"
-            className="font-display text-[clamp(2.5rem,5.1vw,5.2rem)] leading-[1.07] font-bold tracking-[-0.04em] text-balance"
+            className="font-display text-[clamp(2.5rem,5.1vw,5.2rem)] leading-[1.07] font-bold tracking-[-0.04em] text-balance text-ink"
           >
-            APU <span className="text-[#7356ff]">AI</span> Innovation
-            <br />
-            <span className="bg-linear-to-r from-[#008eff] via-[#8855ff] to-[#f52dbe] bg-clip-text text-transparent">
-              Hackathon
-            </span>{' '}
-            2026
+            APU <span className="text-brand">AI</span> Innovation Hackathon{' '}
+            <span className="text-ink/70">2026</span>
           </h1>
           <p
             data-hero-copy
-            className="mt-7 max-w-lg text-xl leading-snug font-medium tracking-tight sm:text-2xl"
+            className="mt-7 max-w-lg text-lg leading-relaxed text-ink/75 sm:text-xl"
           >
             {event.description}
           </p>
-          <p
-            data-hero-copy
-            className="mt-5 max-w-md text-base leading-relaxed text-ink/75"
-          >
-            Build. Learn. Create impact. Bring your ideas to life with the GDGOC
-            APU community.
-          </p>
           <div
             data-hero-copy
-            className="mt-8 flex flex-wrap items-center gap-6"
+            className="mt-9 flex flex-wrap items-center gap-5"
           >
             <Registration />
             <a
               href="#tracks"
-              className="explore-link inline-flex min-h-11 items-center gap-2 border-b border-ink text-sm"
+              className="explore-link inline-flex min-h-11 items-center gap-2 border-b border-ink/40 text-sm font-medium text-ink transition-colors hover:border-brand hover:text-brand"
             >
               Explore the challenges
               <svg
@@ -71,23 +63,34 @@ export function Hero() {
         </div>
         <div
           data-hero-art
-          className="mx-auto -mt-2 w-full max-w-xs sm:max-w-md lg:mt-0 lg:max-w-lg"
+          className="mx-auto w-full max-w-xs sm:max-w-md lg:max-w-lg"
         >
           <InnovationArtwork />
         </div>
       </div>
-      <div
-        className={`${container} grid gap-4 border-t border-ink/15 py-5 text-sm sm:grid-cols-3`}
-      >
-        <p>
-          <span className="mr-3 text-ink/65">When</span>
-          {event.date}
-        </p>
-        <p>
-          <span className="mr-3 text-ink/65">Where</span>
-          {event.venue}
-        </p>
-        <p className="text-ink/65 sm:text-right">Organised by GDGOC APU</p>
+      <div className="border-t border-ink/10 bg-canvas/80">
+        <div
+          className={`${container} grid gap-5 py-6 text-sm sm:grid-cols-3 sm:gap-8`}
+        >
+          <p>
+            <span className="mb-1 block text-xs font-medium tracking-wide text-ink/45 uppercase">
+              When
+            </span>
+            <span className="font-medium text-ink">{event.date}</span>
+          </p>
+          <p>
+            <span className="mb-1 block text-xs font-medium tracking-wide text-ink/45 uppercase">
+              Where
+            </span>
+            <span className="font-medium text-ink">{event.venue}</span>
+          </p>
+          <p className="sm:text-right">
+            <span className="mb-1 block text-xs font-medium tracking-wide text-ink/45 uppercase">
+              Organised by
+            </span>
+            <span className="font-medium text-ink">GDGOC APU</span>
+          </p>
+        </div>
       </div>
     </section>
   )

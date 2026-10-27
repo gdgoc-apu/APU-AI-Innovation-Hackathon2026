@@ -7,11 +7,13 @@ import { container, heading } from '../components/ui/styles'
 const confirmedGroups = communityGroups.filter(
   (group) => group.entries.length > 0,
 )
+const discord = communityLinks.find((link) => link.platform === 'discord')
+const otherLinks = communityLinks.filter((link) => link.platform !== 'discord')
 ---
 
 <SiteLayout title={`Community | ${event.name}`}>
   <div class={`${container} py-14 md:py-20`}>
-    <a href="/" class="text-sm text-brand underline">
+    <a href="/" class="text-sm font-medium text-brand underline">
       Back to home
     </a>
     <h1 class={`${heading} mt-8`}>Build with the community.</h1>
@@ -19,27 +21,55 @@ const confirmedGroups = communityGroups.filter(
       Connect with GDGOC APU, find teammates, and stay up to date with the
       hackathon.
     </p>
-    <div class="my-10 grid gap-8 border-y border-ink/15 py-8 md:grid-cols-2 md:gap-16">
-      {communityLinks.map((link) => (
-        <section aria-labelledby={`community-${link.platform}`}>
+
+    <div class="my-12 grid gap-6 md:grid-cols-2 md:gap-8">
+      {discord && (
+        <section
+          aria-labelledby={`community-${discord.platform}`}
+          class="rounded-2xl border border-brand/20 bg-panel-blue/50 p-7"
+        >
+          <h2
+            id={`community-${discord.platform}`}
+            class="text-2xl font-semibold tracking-tight"
+          >
+            Meet your fellow builders.
+          </h2>
+          <p class="mt-3 max-w-lg leading-relaxed text-ink/70">
+            Looking for teammates or need a hand with the event? Join Discord
+            and ask the organisers.
+          </p>
+          <a
+            href={discord.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mt-6 inline-flex min-h-12 items-center gap-3 rounded-full bg-ink px-6 text-sm font-semibold text-white transition-colors hover:bg-brand"
+          >
+            {discord.label}
+            <span aria-hidden="true">↗</span>
+            <span class="sr-only"> (opens in a new tab)</span>
+          </a>
+        </section>
+      )}
+      {otherLinks.map((link) => (
+        <section
+          aria-labelledby={`community-${link.platform}`}
+          class="rounded-2xl border border-ink/10 p-7"
+        >
           <h2
             id={`community-${link.platform}`}
             class="text-2xl font-semibold tracking-tight"
           >
-            {link.platform === 'discord'
-              ? 'Meet your fellow builders.'
-              : 'Stay in the loop.'}
+            Stay in the loop.
           </h2>
           <p class="mt-3 max-w-lg leading-relaxed text-ink/70">
-            {link.platform === 'discord'
-              ? 'Looking for teammates or need a hand with the event? Join the Discord community and ask the organisers.'
-              : 'Find GDGOC APU’s social profiles and follow the community for event updates and announcements.'}
+            Find GDGOC APU’s social profiles and follow the community for event
+            updates and announcements.
           </p>
           <a
             href={link.url}
             target="_blank"
             rel="noopener noreferrer"
-            class="mt-5 inline-flex min-h-12 items-center gap-3 rounded-full border border-ink/20 px-6 text-sm font-semibold hover:bg-panel-blue"
+            class="mt-6 inline-flex min-h-12 items-center gap-3 rounded-full border border-ink/20 px-6 text-sm font-semibold transition-colors hover:border-brand hover:bg-panel-blue/40"
           >
             {link.label}
             <span aria-hidden="true">↗</span>
@@ -48,13 +78,14 @@ const confirmedGroups = communityGroups.filter(
         </section>
       ))}
     </div>
-    {confirmedGroups.length > 0 && (
+
+    {confirmedGroups.length > 0 ? (
       <>
         <nav aria-label="Community sections" class="my-8 flex flex-wrap gap-3">
           {confirmedGroups.map((group) => (
             <a
               href={`#${group.id}`}
-              class="inline-flex min-h-11 items-center rounded-full border border-ink/20 px-5 text-sm hover:bg-panel-blue"
+              class="inline-flex min-h-11 items-center rounded-full border border-ink/20 px-5 text-sm transition-colors hover:bg-panel-blue"
             >
               {group.title}
             </a>
@@ -64,14 +95,21 @@ const confirmedGroups = communityGroups.filter(
           <DirectorySection group={group} />
         ))}
       </>
+    ) : (
+      <div class="rounded-2xl border border-dashed border-ink/15 bg-canvas px-6 py-10">
+        <h2 class="text-xl font-semibold tracking-tight text-ink">
+          Speakers, judges, and partners
+        </h2>
+        <p class="mt-3 max-w-2xl leading-relaxed text-ink/65">
+          Confirmed speakers, judges, and partners will appear here as they are
+          announced. Check Discord for the latest updates.
+        </p>
+      </div>
     )}
-    <p class="mt-8 max-w-2xl leading-relaxed text-ink/70">
-      Confirmed speakers, judges, and partners will appear here as they are
-      announced.
-    </p>
+
     <a
       href="/event/"
-      class="mt-4 inline-flex min-h-11 items-center font-medium text-brand underline"
+      class="mt-10 inline-flex min-h-11 items-center font-medium text-brand underline"
     >
       View the schedule and participation details
     </a>

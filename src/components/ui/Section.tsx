@@ -20,13 +20,15 @@ export function Section({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className={`${bleed ? '' : container} scroll-mt-24 ${hideTitle ? 'pb-16 md:pb-24' : 'py-16 md:py-24'}`}
+      className={`${bleed ? '' : container} scroll-mt-24 ${hideTitle ? 'pb-16 md:pb-24' : 'py-16 md:py-28'}`}
     >
       {/* A hidden title stays in the heading outline for screen readers. */}
       <div className={bleed ? container : undefined}>
         <h2
           id={`${id}-title`}
-          className={hideTitle ? 'sr-only' : `${heading} mb-12 max-w-3xl`}
+          className={
+            hideTitle ? 'sr-only' : `${heading} mb-10 max-w-3xl md:mb-14`
+          }
         >
           {title}
         </h2>

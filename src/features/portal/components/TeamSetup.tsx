@@ -40,9 +40,12 @@ export function TeamSetup({
   return (
     <section
       aria-labelledby="team-setup-title"
-      className="max-w-2xl rounded-2xl border border-ink/15 p-6 md:p-8"
+      className="max-w-2xl rounded-2xl border border-ink/10 bg-white p-6 md:p-8"
     >
-      <h2 id="team-setup-title" className="text-2xl font-semibold">
+      <h2
+        id="team-setup-title"
+        className="text-2xl font-semibold tracking-tight"
+      >
         {invite ? 'Your team invite is ready' : 'Let’s get your team ready'}
       </h2>
       <p className="mt-3 text-sm leading-relaxed text-ink/75">
@@ -52,7 +55,7 @@ export function TeamSetup({
         You can belong to one team.
       </p>
       <div
-        className="mt-6 flex flex-wrap gap-3"
+        className="mt-6 flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-3"
         role="group"
         aria-label="Team setup options"
       >

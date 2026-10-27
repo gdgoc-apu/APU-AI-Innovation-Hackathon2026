@@ -12,7 +12,7 @@ import {
 } from '../validation'
 import { SubmissionReceipt } from './SubmissionReceipt'
 import { DeckDownload } from './DeckDownload'
-import { inputStyle, Notice, PortalButton } from './PortalUI'
+import { inputStyle, Notice, PortalButton, StatusPill } from './PortalUI'
 import { PortalHelp } from './PortalHelp'
 
 function draftFrom(entry: Submission | null): SubmissionDraft {
@@ -203,7 +203,17 @@ export function SubmissionForm({
             Deadline: {formatDeadline(settings.deadline)}
           </p>
         </div>
-        <span className="rounded-full border border-ink/20 bg-white px-3 py-1 text-xs font-medium">
+        <StatusPill
+          tone={
+            finalized
+              ? 'success'
+              : unsaved
+                ? 'warning'
+                : saved
+                  ? 'brand'
+                  : 'neutral'
+          }
+        >
           {finalized
             ? 'Submitted & locked'
             : unsaved
@@ -211,7 +221,7 @@ export function SubmissionForm({
               : saved
                 ? 'Draft saved'
                 : 'New draft'}
-        </span>
+        </StatusPill>
       </div>
       {!editable && !finalized && (
         <Notice>
@@ -239,16 +249,16 @@ export function SubmissionForm({
       >
         <fieldset
           disabled={!editable || !!phase || reviewing}
-          className="space-y-6"
+          className="space-y-8"
         >
-          <legend className="mb-6 text-2xl font-semibold tracking-tight">
+          <legend className="mb-2 text-2xl font-semibold tracking-tight">
             Project details
           </legend>
           <p className="text-sm leading-relaxed text-ink/75">
-            You can save an incomplete draft. Complete all required details
-            before submitting your final entry.
+            Save an incomplete draft anytime. Complete required details before
+            you submit.
           </p>
-          <div className="grid gap-6 sm:grid-cols-2">
+          <div className="grid gap-6 border-t border-ink/10 pt-6 sm:grid-cols-2">
             <label className="text-sm font-medium" htmlFor="team-name">
               Team name
               <input

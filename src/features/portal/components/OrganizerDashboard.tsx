@@ -89,9 +89,11 @@ export function OrganizerDashboard({
     <div className="space-y-8">
       <form
         onSubmit={saveSettings}
-        className="rounded-xl border border-ink/15 bg-white p-6"
+        className="rounded-2xl border border-ink/10 bg-white p-6 md:p-8"
       >
-        <h2 className="text-2xl font-semibold">Submission window</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">
+          Submission window
+        </h2>
         <p className="mt-2 text-sm text-ink/70">
           Current deadline: {formatDeadline(settings.deadline)}. Changes are
           enforced by the database for every team.
@@ -194,18 +196,19 @@ export function OrganizerDashboard({
         ) : entries.length === 0 ? (
           <Notice>No entries match this filter yet.</Notice>
         ) : (
-          <ul className="divide-y divide-ink/15 border-y border-ink/15">
+          <ul className="divide-y divide-ink/10 overflow-hidden rounded-2xl border border-ink/10 bg-white">
             {entries.map((entry) => (
               <li
                 key={entry.id}
-                className="flex flex-wrap items-center justify-between gap-4 py-5"
+                className={`flex flex-col gap-3 px-4 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 ${selected?.id === entry.id ? 'bg-panel-blue/40' : 'hover:bg-canvas'}`}
               >
                 <div className="min-w-0">
                   <p className="break-words font-semibold">
                     {entry.team_name || 'Untitled team'}
                   </p>
                   <p className="mt-1 break-words text-sm text-ink/70">
-                    {entry.project_title || 'Untitled project'} · {entry.status}
+                    {entry.project_title || 'Untitled project'} ·{' '}
+                    <span className="capitalize">{entry.status}</span>
                   </p>
                 </div>
                 <PortalButton
@@ -213,6 +216,7 @@ export function OrganizerDashboard({
                   variant="secondary"
                   onClick={() => setSelected(entry)}
                   aria-label={`View entry for ${entry.team_name || 'untitled team'}`}
+                  className="w-full sm:w-auto"
                 >
                   View entry
                 </PortalButton>
@@ -243,30 +247,33 @@ export function OrganizerDashboard({
       {selected && (
         <section
           aria-labelledby="entry-review-title"
-          className="space-y-5 rounded-2xl border border-brand/25 bg-panel-blue p-6 md:p-8"
+          className="space-y-5 rounded-2xl border border-brand/20 bg-panel-blue/50 p-6 md:sticky md:top-24 md:p-8"
         >
-          <h2
-            ref={detailHeading}
-            tabIndex={-1}
-            id="entry-review-title"
-            className="break-words text-2xl font-semibold"
-          >
-            {selected.project_title || 'Untitled project'}
-          </h2>
-          <PortalButton
-            type="button"
-            variant="secondary"
-            onClick={() => {
-              setSelected(null)
-              document.getElementById('review-title')?.focus()
-            }}
-          >
-            Close entry
-          </PortalButton>
-          <p>
-            {selected.team_name} · {selected.status}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h2
+              ref={detailHeading}
+              tabIndex={-1}
+              id="entry-review-title"
+              className="break-words text-2xl font-semibold tracking-tight"
+            >
+              {selected.project_title || 'Untitled project'}
+            </h2>
+            <PortalButton
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setSelected(null)
+                document.getElementById('review-title')?.focus()
+              }}
+            >
+              Close entry
+            </PortalButton>
+          </div>
+          <p className="text-sm text-ink/70">
+            {selected.team_name} ·{' '}
+            <span className="capitalize">{selected.status}</span>
           </p>
-          <p className="break-words whitespace-pre-wrap leading-relaxed">
+          <p className="break-words whitespace-pre-wrap leading-relaxed text-ink/85">
             {selected.summary || 'No summary yet.'}
           </p>
           <div className="flex flex-wrap gap-6">

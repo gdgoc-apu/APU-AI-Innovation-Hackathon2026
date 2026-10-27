@@ -184,8 +184,35 @@ export function SignInForm({
             <p className="mt-3 text-sm leading-relaxed text-ink/75">
               {organiser
                 ? 'Continue with the account authorised by the organisers.'
-                : 'New here? Your account is created when you first continue. Returning? Use the same account to pick up where you left off.'}
+                : 'Continue with Google or email. New accounts are created on first sign-in.'}
             </p>
+            {!organiser && (
+              <p className="mt-3 rounded-xl border border-ink/10 bg-canvas px-4 py-3 text-sm leading-relaxed text-ink/70">
+                Not registered for the hackathon yet?{' '}
+                <a
+                  href={
+                    event.registration.status === 'open'
+                      ? event.registration.url
+                      : '/#register'
+                  }
+                  target={
+                    event.registration.status === 'open' ? '_blank' : undefined
+                  }
+                  rel={
+                    event.registration.status === 'open'
+                      ? 'noopener noreferrer'
+                      : undefined
+                  }
+                  className="font-semibold text-brand underline"
+                >
+                  Register your team first
+                  {event.registration.status === 'open' && (
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  )}
+                </a>
+                . Signing in here does not register you.
+              </p>
+            )}
             {invited && (
               <div className="mt-5">
                 <Notice>
@@ -309,88 +336,64 @@ export function SignInForm({
       </section>
       <aside
         aria-labelledby="portal-guide-title"
-        className="rounded-2xl bg-[#edf2ff] p-6 md:p-8"
+        className="rounded-2xl border border-brand/15 bg-panel-blue/60 p-6 md:p-8"
       >
         <h2
           id="portal-guide-title"
-          className="text-2xl font-semibold tracking-tight"
+          className="text-xl font-semibold tracking-tight md:text-2xl"
         >
-          {organiser
-            ? 'Your review workspace.'
-            : 'Your hackathon, in one place.'}
+          {organiser ? 'Your review workspace.' : 'After you sign in'}
         </h2>
-        <ol className="mt-7 space-y-6">
+        <ol className="mt-6 space-y-5">
           {(organiser
             ? [
                 [
                   'Review entries',
-                  'View team submissions and download their saved pitch decks.',
+                  'View team submissions and download pitch decks.',
                 ],
                 [
                   'Manage the window',
-                  'Control when participants can save and submit their projects.',
+                  'Control when teams can save and submit.',
                 ],
               ]
             : [
+                ['Create or join a team', 'Leaders invite members by link.'],
                 [
-                  'Create or join',
-                  'Leaders create the team. Members join using the invite link their leader shares.',
+                  'Prepare your entry',
+                  'Save project details and upload the PDF deck.',
                 ],
                 [
-                  'Build your entry',
-                  'Your leader saves project details and uploads the PDF pitch deck. Everyone can view the saved draft.',
-                ],
-                [
-                  'Review, then submit',
-                  'Check the final entry before locking it. You’ll receive a submission reference here.',
+                  'Submit when ready',
+                  'Review once, then lock your final entry.',
                 ],
               ]
           ).map(([title, description], index) => (
-            <li key={title} className="flex gap-4">
+            <li key={title} className="flex gap-3">
               <span
                 aria-hidden="true"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-panel-blue/60 text-sm font-semibold text-brand"
+                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-sm font-semibold text-brand"
               >
                 {index + 1}
               </span>
               <div>
                 <h3 className="font-semibold">{title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-ink/75">
+                <p className="mt-1 text-sm leading-relaxed text-ink/70">
                   {description}
                 </p>
               </div>
             </li>
           ))}
         </ol>
-        <p className="mt-8 border-t border-ink/15 pt-5 text-sm leading-relaxed text-ink/70">
+        <p className="mt-6 border-t border-ink/10 pt-4 text-sm leading-relaxed text-ink/65">
           {organiser
             ? 'Access is limited to authorised organiser accounts.'
-            : 'Your saved entry is visible only to your team and the organisers.'}
+            : 'Only your team and organisers can see your saved entry.'}
         </p>
         <a
-          href={
-            event.registration.status === 'open' && !organiser
-              ? event.registration.url
-              : '/event/'
-          }
-          target={
-            event.registration.status === 'open' && !organiser
-              ? '_blank'
-              : undefined
-          }
-          rel={
-            event.registration.status === 'open' && !organiser
-              ? 'noopener noreferrer'
-              : undefined
-          }
+          href="/event/"
           className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand underline"
         >
-          {event.registration.status === 'open' && !organiser
-            ? 'Need to register for the event?'
-            : 'View event information'}
-          {event.registration.status === 'open' && !organiser && (
-            <span className="sr-only"> (opens in a new tab)</span>
-          )}
+          View schedule and event details
         </a>
       </aside>
     </div>
