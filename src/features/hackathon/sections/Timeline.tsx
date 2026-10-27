@@ -14,8 +14,8 @@ const tones: Record<
   },
   Workshop: {
     panel: 'bg-panel-violet',
-    dot: 'border-signal-violet group-data-[state=past]:bg-signal-violet group-hover:ring-signal-violet/20',
-    date: 'group-hover:text-signal-violet',
+    dot: 'border-[#e0a800] group-data-[state=past]:bg-[#e0a800] group-hover:ring-[#e0a800]/25',
+    date: 'group-hover:text-[#8a5200]',
   },
   Deadline: {
     panel: 'bg-panel-pink',
@@ -185,7 +185,7 @@ export function Timeline({ hideTitle = false }: { hideTitle?: boolean }) {
 
                   <div aria-hidden="true" className="relative row-start-2">
                     <span className="absolute top-1/2 right-[calc(var(--gap)*-1)] left-0 h-0.5 -translate-y-1/2 bg-ink/12 group-first:left-1/2 group-last:right-1/2" />
-                    <span className="absolute top-1/2 right-[calc(-50%-var(--gap))] left-1/2 h-0.5 origin-left -translate-y-1/2 scale-x-0 bg-linear-to-r from-brand via-signal-violet to-rose transition-transform duration-700 ease-out group-last:hidden group-data-[state=past]:scale-x-100" />
+                    <span className="absolute top-1/2 right-[calc(-50%-var(--gap))] left-1/2 h-0.5 origin-left -translate-y-1/2 scale-x-0 bg-linear-to-r from-brand via-[#e0a800] to-rose transition-transform duration-700 ease-out group-last:hidden group-data-[state=past]:scale-x-100" />
                     <span
                       className={`absolute top-1/2 left-1/2 size-5 -translate-1/2 rounded-full border-[3px] bg-canvas ring-0 transition-[scale,box-shadow] duration-300 ease-out group-hover:scale-125 group-hover:ring-8 ${tone.dot}`}
                     />

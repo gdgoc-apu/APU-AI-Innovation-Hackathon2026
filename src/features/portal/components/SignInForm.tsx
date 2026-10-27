@@ -192,6 +192,22 @@ export function SignInForm({
                   ? 'Continue with the account authorised by the organisers.'
                   : 'Continue with Google or email. New accounts are created on first sign-in.'}
             </p>
+            {!organiser && !judging && (
+              <ol className="mt-4 grid gap-2 rounded-xl border border-brand/15 bg-panel-blue/60 p-4 text-sm leading-relaxed text-ink/75 sm:grid-cols-2">
+                <li>
+                  <span className="font-semibold text-brand">1. Register</span>
+                  <span className="mt-1 block">
+                    Complete the event Google Form first.
+                  </span>
+                </li>
+                <li>
+                  <span className="font-semibold text-leaf">2. Workspace</span>
+                  <span className="mt-1 block">
+                    Then sign in here to create a team and submit.
+                  </span>
+                </li>
+              </ol>
+            )}
             {!organiser && (
               <p className="mt-3 rounded-xl border border-ink/10 bg-canvas px-4 py-3 text-sm leading-relaxed text-ink/70">
                 Not registered for the hackathon yet?{' '}
@@ -342,7 +358,7 @@ export function SignInForm({
       </section>
       <aside
         aria-labelledby="portal-guide-title"
-        className="portal-guide relative isolate overflow-hidden rounded-2xl border border-[#c9b9e9] bg-[#e6dcfa] p-6 md:p-8"
+        className="portal-guide relative isolate overflow-hidden rounded-2xl border border-brand/20 bg-panel-blue p-6 md:p-8"
       >
         <h2
           id="portal-guide-title"

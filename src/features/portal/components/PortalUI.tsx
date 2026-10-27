@@ -15,7 +15,7 @@ export function PortalButton({
   return (
     <button
       {...props}
-      className={`inline-flex min-h-12 items-center justify-center rounded-full px-6 py-3 text-sm font-semibold transition-colors duration-200 active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${variant === 'primary' ? 'bg-brand text-white hover:bg-[#233fa8]' : 'border border-[#c8cde2] bg-white text-ink hover:border-brand/40 hover:bg-panel-violet/45'} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center rounded-full px-6 py-3 text-sm font-semibold transition-colors duration-200 active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${variant === 'primary' ? 'bg-brand text-white hover:bg-[#14357a]' : 'border border-[#c8cde2] bg-white text-ink hover:border-brand/40 hover:bg-panel-blue/70'} ${className}`}
     >
       {children}
     </button>

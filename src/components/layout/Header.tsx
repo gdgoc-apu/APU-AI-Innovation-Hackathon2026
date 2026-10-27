@@ -210,21 +210,8 @@ export function Header({
               ← Hackathon
             </a>
           ) : null}
-          <a
-            href={isPortal ? '#portal-content' : '/portal/'}
-            aria-current={isPortal ? 'page' : undefined}
-            title={
-              signedIn
-                ? 'Open your team workspace'
-                : 'Sign in to your team workspace'
-            }
-            className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold transition-colors duration-200 active:scale-[0.98] motion-reduce:active:scale-100 ${isPortal ? 'bg-panel-blue text-brand' : 'border border-ink/20 text-ink hover:border-brand hover:text-brand'}`}
-            onClick={() => setOpen(false)}
-          >
-            {signedIn ? 'Workspace' : 'Sign in'}
-          </a>
           {!isPortal && (
-            <div className="hidden xl:block">
+            <div className="hidden sm:block">
               <ActionLink
                 href={
                   registration.status === 'open'
@@ -245,6 +232,19 @@ export function Header({
               </ActionLink>
             </div>
           )}
+          <a
+            href={isPortal ? '#portal-content' : '/portal/'}
+            aria-current={isPortal ? 'page' : undefined}
+            title={
+              signedIn
+                ? 'Open your team workspace'
+                : 'Sign in to your team workspace after registering'
+            }
+            className={`inline-flex min-h-11 items-center justify-center px-2 text-sm transition-colors duration-200 ${isPortal ? 'font-semibold text-brand' : 'font-medium text-ink/60 hover:text-brand'}`}
+            onClick={() => setOpen(false)}
+          >
+            {signedIn ? 'Workspace' : 'Sign in'}
+          </a>
           <button
             type="button"
             ref={toggleRef}

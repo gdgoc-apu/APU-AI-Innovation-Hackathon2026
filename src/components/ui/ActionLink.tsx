@@ -6,7 +6,7 @@ type ActionLinkProps = Omit<ComponentPropsWithoutRef<'a'>, 'href'> & {
 }
 
 const variants = {
-  primary: 'bg-brand text-white hover:bg-[#233fa8]',
+  primary: 'bg-brand text-white hover:bg-[#14357a]',
   soft: 'border border-ink/25 bg-butter text-ink hover:border-brand/40 hover:bg-white',
 } as const
 

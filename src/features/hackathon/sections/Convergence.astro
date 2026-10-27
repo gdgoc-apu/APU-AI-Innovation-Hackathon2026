@@ -40,38 +40,38 @@ import { container } from '../../../components/ui/styles'
         <g data-convergence-links stroke="#b4a5c8" stroke-width="1">
           <path d="M220 220H780M220 220 500 270 780 220" />
           <circle cx="360" cy="220" r="4" fill="#3056db" stroke="none" />
-          <circle cx="640" cy="220" r="4" fill="#b91c86" stroke="none" />
+          <circle cx="640" cy="220" r="4" fill="#d93025" stroke="none" />
         </g>
         <g transform="translate(220 220)">
-          <g data-convergence-node="cloud" stroke="#3056db">
-            <circle r="134" fill="#cfdefa" fill-opacity=".65" stroke="none" />
+          <g data-convergence-node="cloud" stroke="#1a56d6">
+            <circle r="134" fill="#d6e6ff" fill-opacity=".65" stroke="none" />
             <ellipse rx="112" ry="112" />
             <ellipse rx="112" ry="48" />
             <ellipse rx="48" ry="112" />
             <ellipse rx="112" ry="82" />
             <ellipse rx="82" ry="112" />
             <path d="M-112 0H112M0-112V112" />
-            <circle cy="-112" r="6" fill="#3056db" stroke="none" />
+            <circle cy="-112" r="6" fill="#1a56d6" stroke="none" />
           </g>
         </g>
         <g transform="translate(500 270)">
-          <g data-convergence-node="iot" stroke="#7044ba">
-            <circle r="134" fill="#dfd3f4" fill-opacity=".65" stroke="none" />
+          <g data-convergence-node="iot" stroke="#0d7a3a">
+            <circle r="134" fill="#d7f5e3" fill-opacity=".65" stroke="none" />
             <path d="m0-116 100 58v116L0 116-100 58V-58Z" />
             <path d="m0-88 76 44v88L0 88-76 44V-44Zm0-58 50 29v58L0 58-50 29V-29Z" />
             <path d="M0-116V116M-100-58 100 58M100-58-100 58" />
-            <circle cx="100" cy="-58" r="6" fill="#7044ba" stroke="none" />
+            <circle cx="100" cy="-58" r="6" fill="#0d7a3a" stroke="none" />
           </g>
         </g>
         <g transform="translate(780 220)">
-          <g data-convergence-node="network" stroke="#b91c86">
-            <circle r="134" fill="#f3cee2" fill-opacity=".65" stroke="none" />
+          <g data-convergence-node="network" stroke="#d93025">
+            <circle r="134" fill="#ffd9d4" fill-opacity=".65" stroke="none" />
             <ellipse rx="116" ry="54" transform="rotate(-40)" />
             <ellipse rx="116" ry="54" transform="rotate(40)" />
             <ellipse rx="116" ry="54" transform="rotate(90)" />
             <circle r="72" />
             <circle r="36" />
-            <circle cx="89" cy="-74" r="6" fill="#b91c86" stroke="none" />
+            <circle cx="89" cy="-74" r="6" fill="#d93025" stroke="none" />
           </g>
         </g>
         <g data-convergence-core>
@@ -87,11 +87,11 @@ import { container } from '../../../components/ui/styles'
           <p>Compute beyond limits.</p>
         </li>
         <li>
-          <span class="text-[#63399c]">IoT</span>
+          <span class="text-[#0d7a3a]">IoT</span>
           <p>Sense the world around you.</p>
         </li>
         <li>
-          <span class="text-rose">Network</span>
+          <span class="text-[#d93025]">Network</span>
           <p>Connect it all.</p>
         </li>
       </ul>
@@ -118,8 +118,8 @@ import { container } from '../../../components/ui/styles'
     display: grid;
     grid-template-rows: auto 1fr auto;
     align-items: center;
-    min-height: calc(100svh - 88px);
-    padding: 44px 0 24px;
+    min-height: auto;
+    padding: 56px 0 40px;
     overflow: hidden;
   }
   .convergence-heading {
@@ -141,15 +141,15 @@ import { container } from '../../../components/ui/styles'
     line-height: 1.6;
   }
   .convergence-art {
-    width: min(100%, 1080px);
-    margin: 0 auto;
-    height: clamp(300px, 46svh, 560px);
+    width: min(100%, 960px);
+    margin: 12px auto;
+    height: clamp(220px, 34svh, 420px);
   }
   svg {
     display: block;
     width: 100%;
     height: auto;
-    max-height: 43svh;
+    max-height: 34svh;
   }
   .convergence-labels {
     display: grid;
@@ -181,13 +181,13 @@ import { container } from '../../../components/ui/styles'
     color: #d93025;
   }
   .convergence-art [data-convergence-node='cloud'] {
-    stroke: #3056db;
+    stroke: #1a56d6;
   }
   .convergence-art [data-convergence-node='iot'] {
-    stroke: #7044ba;
+    stroke: #0d7a3a;
   }
   .convergence-art [data-convergence-node='network'] {
-    stroke: #b91c86;
+    stroke: #d93025;
   }
   .convergence-art [data-convergence-node] > circle:first-child {
     fill-opacity: 0.13;

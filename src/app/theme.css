@@ -4,17 +4,17 @@
 @theme {
   --color-canvas: #ffffff;
   --color-ink: #191919;
-  --color-brand: #3056db;
-  --color-leaf: #087b4a;
-  --color-rose: #b91c86;
+  --color-brand: #1a56d6;
+  --color-leaf: #0d7a3a;
+  --color-rose: #d93025;
   --color-butter: #fff5d8;
-  --color-panel-blue: #cfdefa;
-  --color-panel-green: #eff9ed;
-  --color-panel-pink: #f3cee2;
-  --color-panel-violet: #dfd3f4;
-  --color-signal-blue: #315bc0;
-  --color-signal-violet: #7044ba;
-  --color-signal-rose: #a33579;
+  --color-panel-blue: #d6e6ff;
+  --color-panel-green: #d7f5e3;
+  --color-panel-pink: #ffd9d4;
+  --color-panel-violet: #fff3c4;
+  --color-signal-blue: #1a56d6;
+  --color-signal-violet: #8a5200;
+  --color-signal-rose: #d93025;
   --ease-arrive: cubic-bezier(0.16, 1, 0.3, 1);
   --color-google-blue: #4285f4;
   --color-google-red: #ea4335;
@@ -160,10 +160,7 @@ header[data-elevated] {
 /* Operational screens use the same colour world without scroll choreography. */
 body[data-surface='portal'] #top {
   background:
-    radial-gradient(ellipse at 0% 0%, #c5daff 0%, transparent 42%),
-    radial-gradient(ellipse at 100% 8%, #ffe7a3 0%, transparent 36%),
-    radial-gradient(ellipse at 100% 80%, #ffd0cb 0%, transparent 40%),
-    radial-gradient(ellipse at 0% 90%, #b7ebc9 0%, transparent 42%), #fffefa;
+    radial-gradient(ellipse at 0% 0%, #e8f0ff 0%, transparent 38%), #fffefa;
 }
 body[data-surface='portal'] main {
   min-height: 65svh;
@@ -171,15 +168,19 @@ body[data-surface='portal'] main {
 body[data-surface='portal'] footer {
   background: #fff;
 }
+body[data-surface='portal'] .chroma-field,
+body[data-surface='portal'] .scroll-progress {
+  display: none;
+}
 .portal-guide::after {
   content: '';
   position: absolute;
   z-index: -1;
-  width: 260px;
-  height: 260px;
-  right: -140px;
-  bottom: -150px;
-  border: 36px solid #c3abec;
+  width: 220px;
+  height: 220px;
+  right: -120px;
+  bottom: -130px;
+  border: 28px solid #9ec5ff66;
   border-radius: 50%;
   pointer-events: none;
 }
@@ -572,22 +573,22 @@ body[data-surface='portal'] footer {
 .chroma-orb--blue {
   top: -12%;
   left: -18%;
-  background: radial-gradient(circle, #9ec5ff8c, transparent 68%);
+  background: radial-gradient(circle, #9ec5ff55, transparent 68%);
 }
 .chroma-orb--red {
   top: 28%;
   right: -22%;
-  background: radial-gradient(circle, #ffb4ac80, transparent 68%);
+  background: radial-gradient(circle, #ffb4ac44, transparent 68%);
 }
 .chroma-orb--yellow {
   bottom: 8%;
   left: 8%;
-  background: radial-gradient(circle, #ffe08a8c, transparent 68%);
+  background: radial-gradient(circle, #ffe08a55, transparent 68%);
 }
 .chroma-orb--green {
   right: 6%;
   bottom: -18%;
-  background: radial-gradient(circle, #8ee0ad80, transparent 68%);
+  background: radial-gradient(circle, #8ee0ad44, transparent 68%);
 }
 #top > main,
 #top > footer {
@@ -666,18 +667,7 @@ footer::before {
   background: #ffd9d4;
 }
 .portal-surface::before {
-  content: '';
-  display: block;
-  height: 4px;
-  margin-bottom: 1.25rem;
-  border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    var(--color-google-blue),
-    var(--color-google-red),
-    var(--color-google-yellow),
-    var(--color-google-green)
-  );
+  content: none;
 }
 .chroma-card {
   position: relative;
