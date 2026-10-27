@@ -18,7 +18,7 @@ services:
     restart: unless-stopped
     networks:
       edge:
-        aliases: [apu-hackathon-frontend]   # project-prefixed: avoids alias collisions on the shared network
+        aliases: [apu-hackathon-frontend] # project-prefixed: avoids alias collisions on the shared network
 
   api:
     image: apu-hackathon-api:${TAG:-latest}
@@ -51,6 +51,6 @@ services:
 
 networks:
   edge:
-    name: cindy-edge        # <your-username>-edge: must match what `edgectl init` created
+    name: cindy-edge # <your-username>-edge: must match what `edgectl init` created
     external: true
   internal: {}
