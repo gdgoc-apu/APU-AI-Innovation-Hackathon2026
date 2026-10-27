@@ -1,8 +1,17 @@
-name: Build
+name: Frontend Build
 
 on:
   push:
     branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'astro.config.ts'
+      - 'tsconfig.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'Dockerfile'
+      - '.github/workflows/frontend-build.yml'
   workflow_dispatch:
 
 permissions:
