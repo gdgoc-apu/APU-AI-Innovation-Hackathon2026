@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { ActionLink } from '../ui/ActionLink'
 import { container } from '../ui/styles'
 import { BrandLogo } from '../brand/BrandLogo'
 import { BrandMark } from '../brand/BrandMark'
-import { ActionLink } from '../ui/ActionLink'
-import { event } from '../../features/hackathon/content'
 
 export interface NavigationItem {
   id: string
@@ -29,7 +28,6 @@ export function Header({
   const headerRef = useRef<HTMLElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const isPortal = currentPath.startsWith('/portal')
-  const registration = event.registration
   const links = items.filter(
     (link) => link.id !== 'portal' && (!isPortal || link.id === 'event'),
   )
@@ -170,36 +168,6 @@ export function Header({
               ← Back to hackathon
             </a>
           )}
-          {!isPortal && (
-            <div className="mt-4 space-y-2 border-t border-ink/10 pt-4 xl:hidden">
-              <p className="text-xs leading-relaxed text-ink/55">
-                Register for the event first. Sign in later for your team
-                workspace.
-              </p>
-              <ActionLink
-                href={
-                  registration.status === 'open'
-                    ? registration.url
-                    : '/#register'
-                }
-                target={registration.status === 'open' ? '_blank' : undefined}
-                rel={
-                  registration.status === 'open'
-                    ? 'noopener noreferrer'
-                    : undefined
-                }
-                onClick={() => setOpen(false)}
-                className="w-full"
-              >
-                Register now
-                <span className="sr-only">
-                  {registration.status === 'open'
-                    ? ' (opens in a new tab)'
-                    : ''}
-                </span>
-              </ActionLink>
-            </div>
-          )}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-0 xl:gap-3">
           {isPortal ? (
@@ -210,41 +178,33 @@ export function Header({
               ← Hackathon
             </a>
           ) : null}
-          {!isPortal && (
-            <div className="hidden sm:block">
-              <ActionLink
-                href={
-                  registration.status === 'open'
-                    ? registration.url
-                    : '/#register'
-                }
-                target={registration.status === 'open' ? '_blank' : undefined}
-                rel={
-                  registration.status === 'open'
-                    ? 'noopener noreferrer'
-                    : undefined
-                }
-              >
-                Register now
-                {registration.status === 'open' && (
-                  <span className="sr-only"> (opens in a new tab)</span>
-                )}
-              </ActionLink>
-            </div>
+          {isPortal ? (
+            <a
+              href="#portal-content"
+              aria-current="page"
+              title={
+                signedIn
+                  ? 'Open your team workspace'
+                  : 'Sign in to your team workspace'
+              }
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-panel-blue px-4 text-sm font-semibold text-brand transition-colors duration-200 active:scale-[0.98] motion-reduce:active:scale-100"
+              onClick={() => setOpen(false)}
+            >
+              {signedIn ? 'Workspace' : 'Sign in'}
+            </a>
+          ) : (
+            <ActionLink
+              href="/portal/"
+              title={
+                signedIn
+                  ? 'Open your team workspace'
+                  : 'Sign in to your team workspace'
+              }
+              onClick={() => setOpen(false)}
+            >
+              {signedIn ? 'Workspace' : 'Sign in'}
+            </ActionLink>
           )}
-          <a
-            href={isPortal ? '#portal-content' : '/portal/'}
-            aria-current={isPortal ? 'page' : undefined}
-            title={
-              signedIn
-                ? 'Open your team workspace'
-                : 'Sign in to your team workspace after registering'
-            }
-            className={`inline-flex min-h-11 items-center justify-center px-2 text-sm transition-colors duration-200 ${isPortal ? 'font-semibold text-brand' : 'font-medium text-ink/60 hover:text-brand'}`}
-            onClick={() => setOpen(false)}
-          >
-            {signedIn ? 'Workspace' : 'Sign in'}
-          </a>
           <button
             type="button"
             ref={toggleRef}
