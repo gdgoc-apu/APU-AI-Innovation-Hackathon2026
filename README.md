@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/favicon.svg" alt="GDG on Campus Asia Pacific University" width="96" height="96" />
+</p>
+
 # APU AI Innovation Hackathon 2026
 
 Astro + React + TypeScript + Tailwind CSS, managed with npm. Use Node.js 22.23.4 or newer and npm 9.6.5 or newer.

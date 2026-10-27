@@ -17,3 +17,5 @@
 - [x] Add final review and explicit confirmation in SubmissionForm.tsx; update the receipt in place and focus its heading.
 - [x] Exercise the complete flow with mocked backend responses in tests/portal-flow.browser.mjs; inspect desktop/mobile screenshots.
 - [x] Run targeted lint, formatting, validation tests, and Astro checks. Run the design detector on the changed UI files.
+
+- [x] Refine unified sign-in/account creation, simplify the page introduction, add session-aware header labels, keep mobile account access visible, and verify menu keyboard/outside-click behaviour at 320px, 390px, and 768px.

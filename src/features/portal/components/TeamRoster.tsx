@@ -3,6 +3,7 @@ import type { PortalClient } from '../client'
 import type { PortalTeam, TeamMember } from '../types'
 import { portalError } from '../api'
 import { inputStyle, Notice, PortalButton } from './PortalUI'
+import { teamSize } from '../../hackathon/content'
 
 export function TeamRoster({
   client,
@@ -97,7 +98,15 @@ export function TeamRoster({
           Refresh team
         </PortalButton>
       </div>
-      <ul className="mt-6 divide-y divide-ink/15 border-y border-ink/15">
+      <p className="mt-5 text-sm font-medium text-ink/75">
+        {members.length} of {teamSize.max} members ·{' '}
+        {members.length < teamSize.min
+          ? 'Invite at least one teammate before final submission.'
+          : members.length > teamSize.max
+            ? 'Your roster exceeds the 5-member limit. Contact the organisers before submitting.'
+            : 'Your team meets the 2–5 member requirement.'}
+      </p>
+      <ul className="mt-4 divide-y divide-ink/15 border-y border-ink/15">
         {members.map((member) => (
           <li
             key={member.user_id}

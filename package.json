@@ -7,6 +7,7 @@
     "dev": "astro dev",
     "build": "astro check && astro build",
     "preview": "astro preview",
+    "email:preview": "node --experimental-strip-types scripts/preview-auth-email.ts",
     "typecheck": "astro check",
     "lint": "eslint .",
     "format": "prettier --write .",

@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { PortalHelp } from './PortalHelp'
 
 export const inputStyle =
   'mt-2 min-h-12 w-full rounded-lg border border-ink/25 bg-white px-4 py-3 text-base text-ink placeholder:text-ink/50 disabled:bg-ink/5 disabled:text-ink/65'
@@ -32,6 +33,7 @@ export function Notice({
       className={`rounded-xl border p-4 text-sm leading-relaxed ${error ? 'border-red-300 bg-red-50 text-red-900' : 'border-brand/20 bg-panel-blue text-ink'}`}
     >
       {children}
+      {error && <PortalHelp />}
     </div>
   )
 }

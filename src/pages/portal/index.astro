@@ -5,17 +5,8 @@ import { container } from '../../components/ui/styles'
 ---
 
 <SiteLayout title="Submission portal | APU AI Innovation Hackathon 2026">
-  <div class={`${container} py-8 md:py-12`}>
-    <a href="/" class="text-sm text-brand underline">
-      Back to the hackathon
-    </a>
-    <h1 class="mt-8 text-4xl font-semibold tracking-tight md:text-5xl">
-      Your team workspace.
-    </h1>
-    <p class="mt-5 mb-10 max-w-2xl text-lg leading-relaxed text-ink/70">
-      Bring your team together, prepare your project, and submit your final
-      entry.
-    </p>
+  <div id="portal-content" class={`${container} scroll-mt-28 py-8 md:py-14`}>
+    <h1 class="sr-only">Hackathon team workspace</h1>
     <SubmissionPortal client:load />
     <noscript>
       <p class="mt-6 rounded-xl border border-ink/20 p-5">

@@ -1,10 +1,21 @@
 export type Accent = 'brand' | 'leaf' | 'rose'
 
-// Populate with the organiser's confirmed social profiles and Discord invite.
 export const communityLinks: readonly {
+  platform: 'linktree' | 'discord'
   label: string
   url: `https://${string}`
-}[] = []
+}[] = [
+  {
+    platform: 'linktree',
+    label: 'Social media',
+    url: 'https://linktr.ee/gdgoc.apu',
+  },
+  {
+    platform: 'discord',
+    label: 'Join our Discord',
+    url: 'https://discord.gg/uTMW3YXV3b',
+  },
+]
 export interface Track {
   id: string
   title: string
@@ -85,6 +96,9 @@ export const tracks: readonly Track[] = [
     accent: 'rose',
   },
 ]
+export const submissionDeadline = '2026-11-10T23:59:00+08:00'
+export const teamSize = { min: 2, max: 5 } as const
+
 export const milestones: readonly Milestone[] = [
   {
     id: 'promotion',
@@ -113,7 +127,7 @@ export const milestones: readonly Milestone[] = [
   {
     id: 'submission',
     date: '10 Nov',
-    dateTime: '2026-11-10T23:59+08:00',
+    dateTime: submissionDeadline,
     time: '11:59 PM (MYT)',
     title: 'Prototype submission deadline',
     description: "Submit your team's working prototype for assessment.",
@@ -179,19 +193,43 @@ export const faqs: readonly FAQItem[] = [
     id: 'audience',
     question: 'Who is this event for?',
     answer:
-      'The event is being organized by GDGOC APU for curious builders. Full eligibility and participation rules will be shared when registration opens.',
+      'GDGOC APU is organising this hackathon for curious builders. Check the official registration form for participation requirements. If you are unsure whether you can join, ask the organisers on Discord before registering.',
   },
   {
     id: 'team',
     question: 'Can I join without a team?',
     answer:
-      'Team size and matching arrangements will be announced with the registration details.',
+      'Teams must have 2–5 members, including the leader. If you are looking for teammates, ask in the Discord community. In the workspace, the leader creates the team and invites each member to join with their own account.',
   },
   {
     id: 'experience',
     question: 'Do I need AI experience?',
     answer:
-      'Bring your curiosity and willingness to learn. Specific requirements and preparation resources will be announced before the event.',
+      'The schedule includes a problem statement briefing and Gemini training on 3 November. Check the registration form or ask the organisers about any prerequisites before joining.',
+  },
+  {
+    id: 'registration-workspace',
+    question: 'Is creating a workspace account the same as registering?',
+    answer:
+      'No. Register for the event using the Google Form. Then sign in to the team workspace to create or join a team and prepare your project. Use your own account each time you return.',
+  },
+  {
+    id: 'deliverables',
+    question: 'What do I need to submit?',
+    answer:
+      'The workspace requires a project title, a selected challenge, a summary of at least 50 characters, an HTTPS repository link, and a PDF pitch deck up to 10 MB. A demo link is optional. Only the team leader can edit and submit the final entry; final submission locks the project and PDF.',
+  },
+  {
+    id: 'judging',
+    question: 'How will projects be judged?',
+    answer:
+      'Judging criteria will be released soon. Assessment is scheduled for 11–14 November, with the top-five announcement on 15 November. Follow the community channels for the published criteria.',
+  },
+  {
+    id: 'deadlines',
+    question: 'When do registration and submissions close?',
+    answer:
+      'Registration closes on 8 November 2026. The published prototype submission deadline is 10 November 2026 at 11:59 PM Malaysia time (MYT). The workspace shows the submission window currently enforced by the organisers.',
   },
 ]
 export const benefits = [

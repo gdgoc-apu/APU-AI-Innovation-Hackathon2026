@@ -1,4 +1,4 @@
-import { faqs } from '../content'
+import { faqs, communityLinks } from '../content'
 import { Section } from '../../../components/ui/Section'
 export function FAQ() {
   return (
@@ -17,6 +17,26 @@ export function FAQ() {
           </details>
         ))}
       </div>
+      {communityLinks
+        .filter((link) => link.platform === 'discord')
+        .map((link) => (
+          <p
+            key={link.url}
+            className="mt-6 text-sm leading-relaxed text-ink/75"
+          >
+            Still have a question?{' '}
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center font-semibold text-brand underline"
+            >
+              Ask the organisers on Discord
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            .
+          </p>
+        ))}
     </Section>
   )
 }

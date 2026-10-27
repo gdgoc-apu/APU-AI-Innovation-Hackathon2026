@@ -6,7 +6,26 @@ import {
   isHttpsUrl,
   validateDeck,
   validateDraft,
+  malaysiaDateTimeInput,
 } from '../src/features/portal/validation.ts'
+import {
+  submissionDeadline,
+  milestones,
+} from '../src/features/hackathon/content.ts'
+
+test('the published submission milestone and Malaysia-time settings input agree', () => {
+  assert.equal(
+    milestones.find((item) => item.id === 'submission')?.dateTime,
+    submissionDeadline,
+  )
+  assert.equal(malaysiaDateTimeInput(submissionDeadline), '2026-11-10T23:59')
+  assert.equal(
+    malaysiaDateTimeInput('2026-11-10T15:59:00Z'),
+    '2026-11-10T23:59',
+  )
+  assert.equal(malaysiaDateTimeInput(null), '')
+  assert.equal(malaysiaDateTimeInput('invalid'), '')
+})
 
 test('drafts can be incomplete but final entries require the project fields', () => {
   assert.deepEqual(validateDraft(emptyDraft), [])

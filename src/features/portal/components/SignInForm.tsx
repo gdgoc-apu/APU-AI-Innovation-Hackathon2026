@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import type { PortalClient } from '../client'
 import { captureInvite } from '../teams'
+import { event } from '../../hackathon/content'
+import { PortalHelp } from './PortalHelp'
 import { inputStyle, Notice, PortalButton } from './PortalUI'
 
 export function SignInForm({
@@ -17,6 +19,7 @@ export function SignInForm({
   const [error, setError] = useState('')
   const [cooldown, setCooldown] = useState(0)
   const [invited] = useState(() => !!captureInvite())
+  const organiser = returnPath.includes('review')
   const messageRef = useRef<HTMLDivElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -59,6 +62,7 @@ export function SignInForm({
         email: address,
         options: {
           emailRedirectTo: new URL(returnPath, window.location.origin).href,
+          shouldCreateUser: !organiser,
         },
       })
       if (error) throw error
@@ -79,10 +83,10 @@ export function SignInForm({
   }
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16">
+    <div className="mx-auto grid max-w-5xl items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:gap-12">
       <section
         aria-labelledby="sign-in-title"
-        className="rounded-2xl border border-ink/15 bg-white p-6 md:p-8"
+        className="rounded-2xl border border-ink/15 bg-white p-6 md:p-8 lg:p-10"
       >
         {sentTo ? (
           <div ref={messageRef} tabIndex={-1}>
@@ -173,13 +177,14 @@ export function SignInForm({
               id="sign-in-title"
               className="text-2xl font-semibold tracking-tight"
             >
-              {returnPath.includes('review')
+              {organiser
                 ? 'Sign in as an organiser'
-                : 'Welcome to your workspace'}
+                : 'Sign in or create an account'}
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-ink/75">
-              Use your own account each time you return. Your team and saved
-              project will be waiting here.
+              {organiser
+                ? 'Continue with the account authorised by the organisers.'
+                : 'New here? Your account is created when you first continue. Returning? Use the same account to pick up where you left off.'}
             </p>
             {invited && (
               <div className="mt-5">
@@ -193,9 +198,37 @@ export function SignInForm({
               type="button"
               onClick={() => void handleGoogleSignIn()}
               disabled={googlePending || pending}
-              className="mt-6 w-full gap-3"
+              className="mt-6 w-full gap-2"
             >
-              {googlePending ? 'Connecting to Google…' : 'Continue with Google'}
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                className="shrink-0 rounded-full bg-white p-0.5"
+              >
+                <path
+                  fill="#4285F4"
+                  d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.51h3.24c1.89-1.74 2.98-4.3 2.98-7.36Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 22c2.7 0 4.96-.9 6.62-2.41l-3.24-2.51c-.9.6-2.05.97-3.38.97-2.6 0-4.81-1.76-5.6-4.12H3.05v2.59A10 10 0 0 0 12 22Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M6.4 13.93a6 6 0 0 1 0-3.86V7.48H3.05a10 10 0 0 0 0 9.04l3.35-2.59Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 5.95c1.47 0 2.79.5 3.83 1.5l2.87-2.88A9.61 9.61 0 0 0 12 2a10 10 0 0 0-8.95 5.48l3.35 2.59C7.19 7.71 9.4 5.95 12 5.95Z"
+                />
+              </svg>
+              <span className="whitespace-nowrap text-[13px] sm:text-sm">
+                {googlePending
+                  ? 'Connecting to Google…'
+                  : 'Continue with Google'}
+              </span>
             </PortalButton>
             {googlePending && (
               <p role="status" className="mt-3 text-sm text-ink/70">
@@ -265,32 +298,54 @@ export function SignInForm({
                     ? `Try again in ${cooldown}s`
                     : 'Email me a sign-in link'}
               </PortalButton>
+              <p className="text-center text-xs text-ink/65">
+                No password needed. Use your own email, not a shared team
+                account.
+              </p>
             </form>
           </>
         )}
+        {!error && <PortalHelp />}
       </section>
-      <aside aria-labelledby="portal-guide-title" className="py-2 lg:py-6">
+      <aside
+        aria-labelledby="portal-guide-title"
+        className="rounded-2xl bg-[#edf2ff] p-6 md:p-8"
+      >
         <h2
           id="portal-guide-title"
           className="text-2xl font-semibold tracking-tight"
         >
-          One workspace for your team.
+          {organiser
+            ? 'Your review workspace.'
+            : 'Your hackathon, in one place.'}
         </h2>
         <ol className="mt-7 space-y-6">
-          {[
-            [
-              'Create or join',
-              'Leaders create the team. Members join using the invite link their leader shares.',
-            ],
-            [
-              'Build your entry',
-              'Your leader saves project details and uploads the PDF pitch deck. Everyone can view the saved draft.',
-            ],
-            [
-              'Review, then submit',
-              'Check the final entry before locking it. You’ll receive a submission reference here.',
-            ],
-          ].map(([title, description], index) => (
+          {(organiser
+            ? [
+                [
+                  'Review entries',
+                  'View team submissions and download their saved pitch decks.',
+                ],
+                [
+                  'Manage the window',
+                  'Control when participants can save and submit their projects.',
+                ],
+              ]
+            : [
+                [
+                  'Create or join',
+                  'Leaders create the team. Members join using the invite link their leader shares.',
+                ],
+                [
+                  'Build your entry',
+                  'Your leader saves project details and uploads the PDF pitch deck. Everyone can view the saved draft.',
+                ],
+                [
+                  'Review, then submit',
+                  'Check the final entry before locking it. You’ll receive a submission reference here.',
+                ],
+              ]
+          ).map(([title, description], index) => (
             <li key={title} className="flex gap-4">
               <span
                 aria-hidden="true"
@@ -308,15 +363,34 @@ export function SignInForm({
           ))}
         </ol>
         <p className="mt-8 border-t border-ink/15 pt-5 text-sm leading-relaxed text-ink/70">
-          This is your project submission workspace. Event registration is
-          handled separately. Your saved entry is visible only to your team and
-          the organisers.
+          {organiser
+            ? 'Access is limited to authorised organiser accounts.'
+            : 'Your saved entry is visible only to your team and the organisers.'}
         </p>
         <a
-          href="/event/"
+          href={
+            event.registration.status === 'open' && !organiser
+              ? event.registration.url
+              : '/event/'
+          }
+          target={
+            event.registration.status === 'open' && !organiser
+              ? '_blank'
+              : undefined
+          }
+          rel={
+            event.registration.status === 'open' && !organiser
+              ? 'noopener noreferrer'
+              : undefined
+          }
           className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand underline"
         >
-          View event information
+          {event.registration.status === 'open' && !organiser
+            ? 'Need to register for the event?'
+            : 'View event information'}
+          {event.registration.status === 'open' && !organiser && (
+            <span className="sr-only"> (opens in a new tab)</span>
+          )}
         </a>
       </aside>
     </div>

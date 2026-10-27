@@ -2,8 +2,11 @@
 import SiteLayout from '../layouts/SiteLayout.astro'
 import DirectorySection from '../features/hackathon/components/DirectorySection.astro'
 import { communityGroups } from '../features/hackathon/directory'
-import { event } from '../features/hackathon/content'
+import { event, communityLinks } from '../features/hackathon/content'
 import { container, heading } from '../components/ui/styles'
+const confirmedGroups = communityGroups.filter(
+  (group) => group.entries.length > 0,
+)
 ---
 
 <SiteLayout title={`Community | ${event.name}`}>
@@ -11,23 +14,66 @@ import { container, heading } from '../components/ui/styles'
     <a href="/" class="text-sm text-brand underline">
       Back to home
     </a>
-    <h1 class={`${heading} mt-8`}>Built around a community.</h1>
+    <h1 class={`${heading} mt-8`}>Build with the community.</h1>
     <p class="mt-6 max-w-2xl text-lg leading-relaxed text-ink/70">
-      Meet the people and organisations supporting APU AI Innovation Hackathon
-      2026. Confirmed announcements will appear here.
+      Connect with GDGOC APU, find teammates, and stay up to date with the
+      hackathon.
     </p>
-    <nav aria-label="Community sections" class="my-10 flex flex-wrap gap-3">
-      {communityGroups.map((group) => (
-        <a
-          href={`#${group.id}`}
-          class="inline-flex min-h-11 items-center rounded-full border border-ink/20 px-5 text-sm hover:bg-panel-blue"
-        >
-          {group.title}
-        </a>
+    <div class="my-10 grid gap-8 border-y border-ink/15 py-8 md:grid-cols-2 md:gap-16">
+      {communityLinks.map((link) => (
+        <section aria-labelledby={`community-${link.platform}`}>
+          <h2
+            id={`community-${link.platform}`}
+            class="text-2xl font-semibold tracking-tight"
+          >
+            {link.platform === 'discord'
+              ? 'Meet your fellow builders.'
+              : 'Stay in the loop.'}
+          </h2>
+          <p class="mt-3 max-w-lg leading-relaxed text-ink/70">
+            {link.platform === 'discord'
+              ? 'Looking for teammates or need a hand with the event? Join the Discord community and ask the organisers.'
+              : 'Find GDGOC APU’s social profiles and follow the community for event updates and announcements.'}
+          </p>
+          <a
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mt-5 inline-flex min-h-12 items-center gap-3 rounded-full border border-ink/20 px-6 text-sm font-semibold hover:bg-panel-blue"
+          >
+            {link.label}
+            <span aria-hidden="true">↗</span>
+            <span class="sr-only"> (opens in a new tab)</span>
+          </a>
+        </section>
       ))}
-    </nav>
-    {communityGroups.map((group) => (
-      <DirectorySection group={group} />
-    ))}
+    </div>
+    {confirmedGroups.length > 0 && (
+      <>
+        <nav aria-label="Community sections" class="my-8 flex flex-wrap gap-3">
+          {confirmedGroups.map((group) => (
+            <a
+              href={`#${group.id}`}
+              class="inline-flex min-h-11 items-center rounded-full border border-ink/20 px-5 text-sm hover:bg-panel-blue"
+            >
+              {group.title}
+            </a>
+          ))}
+        </nav>
+        {confirmedGroups.map((group) => (
+          <DirectorySection group={group} />
+        ))}
+      </>
+    )}
+    <p class="mt-8 max-w-2xl leading-relaxed text-ink/70">
+      Confirmed speakers, judges, and partners will appear here as they are
+      announced.
+    </p>
+    <a
+      href="/event/"
+      class="mt-4 inline-flex min-h-11 items-center font-medium text-brand underline"
+    >
+      View the schedule and participation details
+    </a>
   </div>
 </SiteLayout>

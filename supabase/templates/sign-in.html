@@ -30,7 +30,7 @@
       background-color: #f4f5f8;
       color: #191919;
       -webkit-text-size-adjust: 100%;
-      font-family: Arial, Helvetica, sans-serif;
+      font-family: 'DM Sans', Arial, Helvetica, sans-serif;
     "
   >
     <div
@@ -56,6 +56,7 @@
       cellspacing="0"
       border="0"
       bgcolor="#f4f5f8"
+      style="font-family: 'DM Sans', Arial, Helvetica, sans-serif"
     >
       <tr>
         <td align="center" class="email-shell" style="padding: 40px 16px">
@@ -68,11 +69,59 @@
             border="0"
             style="
               max-width: 600px;
+              font-family: 'DM Sans', Arial, Helvetica, sans-serif;
               background-color: #ffffff;
               border: 1px solid #e0e3eb;
               border-radius: 16px;
             "
           >
+            <tr>
+              <td style="padding: 0 16px">
+                <table
+                  role="presentation"
+                  width="100%"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                  style="font-family: 'DM Sans', Arial, Helvetica, sans-serif"
+                >
+                  <tr>
+                    <td
+                      width="25%"
+                      height="4"
+                      bgcolor="#4285f4"
+                      style="font-size: 0; line-height: 0"
+                    >
+                      &nbsp;
+                    </td>
+                    <td
+                      width="25%"
+                      height="4"
+                      bgcolor="#ea4335"
+                      style="font-size: 0; line-height: 0"
+                    >
+                      &nbsp;
+                    </td>
+                    <td
+                      width="25%"
+                      height="4"
+                      bgcolor="#fbbc04"
+                      style="font-size: 0; line-height: 0"
+                    >
+                      &nbsp;
+                    </td>
+                    <td
+                      width="25%"
+                      height="4"
+                      bgcolor="#34a853"
+                      style="font-size: 0; line-height: 0"
+                    >
+                      &nbsp;
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
             <tr>
               <td class="email-pad" style="padding: 32px 40px 28px">
                 <table
@@ -82,7 +131,11 @@
                   border="0"
                 >
                   <tr>
-                    <td width="44" valign="middle">
+                    <td
+                      width="44"
+                      valign="middle"
+                      style="font-family: Arial, Helvetica, sans-serif"
+                    >
                       <img
                         src="{{ .SiteURL }}/apple-touch-icon.png"
                         width="44"
@@ -96,7 +149,13 @@
                         "
                       />
                     </td>
-                    <td valign="middle" style="padding-left: 12px">
+                    <td
+                      valign="middle"
+                      style="
+                        padding-left: 12px;
+                        font-family: Arial, Helvetica, sans-serif;
+                      "
+                    >
                       <p
                         style="
                           margin: 0;
@@ -139,7 +198,7 @@
                     letter-spacing: -1px;
                   "
                 >
-                  Your team is<br />one click away.
+                  Sign in to your<br />team portal.
                 </h1>
                 <p
                   style="
@@ -157,25 +216,13 @@
               <td class="email-pad" style="padding: 32px 40px">
                 <p
                   style="
-                    margin: 0 0 16px;
-                    color: #191919;
-                    font-size: 17px;
-                    line-height: 26px;
-                    font-weight: 700;
-                  "
-                >
-                  Ready to get back to building?
-                </p>
-                <p
-                  style="
                     margin: 0;
                     color: #535765;
                     font-size: 15px;
                     line-height: 25px;
                   "
                 >
-                  Use this secure link to sign in or finish creating your
-                  account for
+                  You requested a sign-in link for
                   <strong
                     style="
                       color: #191919;
@@ -183,33 +230,38 @@
                       word-break: break-all;
                     "
                     >{{ .Email }}</strong
-                  >. Then open your team’s roster and saved project, or create
-                  or join a team.
+                  >. Continue to the hackathon portal to view your team and
+                  project. If this is your first visit, you can create or join a
+                  team after signing in.
                 </p>
                 <table
                   role="presentation"
+                  width="100%"
                   cellpadding="0"
                   cellspacing="0"
                   border="0"
-                  style="margin-top: 28px"
+                  style="
+                    margin-top: 28px;
+                    font-family: 'DM Sans', Arial, Helvetica, sans-serif;
+                  "
                 >
                   <tr>
                     <td
-                      bgcolor="#3056db"
+                      bgcolor="#191919"
                       align="center"
                       style="
-                        background-color: #3056db;
-                        border-radius: 8px;
+                        background-color: #191919;
+                        border-radius: 28px;
                         mso-padding-alt: 16px 24px;
                       "
                     >
                       <a
                         href="{{ .ConfirmationURL }}"
                         style="
-                          display: inline-block;
+                          display: block;
                           padding: 16px 24px;
-                          border: 1px solid #3056db;
-                          border-radius: 8px;
+                          border: 1px solid #191919;
+                          border-radius: 28px;
                           color: #ffffff;
                           font-size: 15px;
                           line-height: 20px;
@@ -217,7 +269,7 @@
                           text-decoration: none;
                           text-align: center;
                         "
-                        >Sign in to your team</a
+                        >Sign in to the portal</a
                       >
                     </td>
                   </tr>
@@ -235,38 +287,6 @@
                   it. It can be used once. If it has expired, request a new link
                   from the portal.
                 </p>
-                <table
-                  role="presentation"
-                  width="100%"
-                  cellpadding="0"
-                  cellspacing="0"
-                  border="0"
-                  style="margin-top: 28px"
-                >
-                  <tr>
-                    <td
-                      bgcolor="#f5f0fb"
-                      style="
-                        padding: 18px 20px;
-                        background-color: #f5f0fb;
-                        border-radius: 8px;
-                      "
-                    >
-                      <p
-                        style="
-                          margin: 0;
-                          color: #4e3c68;
-                          font-size: 13px;
-                          line-height: 21px;
-                        "
-                      >
-                        <strong>Your account. Your team.</strong><br />Every
-                        member signs in separately. Only your team leader can
-                        edit, upload, and submit the final project.
-                      </p>
-                    </td>
-                  </tr>
-                </table>
                 <p
                   style="
                     margin: 28px 0 8px;
@@ -326,7 +346,10 @@
             cellpadding="0"
             cellspacing="0"
             border="0"
-            style="max-width: 600px"
+            style="
+              max-width: 600px;
+              font-family: 'DM Sans', Arial, Helvetica, sans-serif;
+            "
           >
             <tr>
               <td align="center" style="padding: 24px 16px 0">
@@ -339,8 +362,7 @@
                   "
                 >
                   <strong>GDG on Campus APU</strong><br />APU AI Innovation
-                  Hackathon 2026<br />This email helps you securely access the
-                  team portal.
+                  Hackathon 2026
                 </p>
               </td>
             </tr>

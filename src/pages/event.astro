@@ -1,6 +1,7 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro'
-import { event } from '../features/hackathon/content'
+import { event, communityLinks } from '../features/hackathon/content'
+import { Registration } from '../features/hackathon/components/Registration'
 import { participationDetails } from '../features/hackathon/directory'
 import { Timeline } from '../features/hackathon/sections/Timeline'
 import { FAQ } from '../features/hackathon/sections/FAQ'
@@ -28,8 +29,8 @@ import { container, heading } from '../components/ui/styles'
         Participation &amp; rules
       </h2>
       <p class="mt-4 max-w-2xl text-ink/70">
-        The final rules and guidebook are being prepared. The information below
-        shows what will be confirmed before registration.
+        Registration is open. Teams have 2–5 members. Review the submission
+        requirements below; judging criteria will be released soon.
       </p>
       <dl class="mt-8 divide-y divide-ink/15 border-y border-ink/15">
         {participationDetails.map((detail) => (
@@ -39,6 +40,60 @@ import { container, heading } from '../components/ui/styles'
           </div>
         ))}
       </dl>
+    </section>
+    <section
+      aria-labelledby="getting-started-title"
+      class="mt-14 border-t border-ink/15 pt-10"
+    >
+      <h2
+        id="getting-started-title"
+        class="text-3xl font-semibold tracking-tight"
+      >
+        Your next steps.
+      </h2>
+      <ol class="mt-6 grid gap-8 md:grid-cols-3">
+        <li>
+          <h3 class="text-xl font-semibold">1. Register for the event</h3>
+          <p class="my-4 leading-relaxed text-ink/70">
+            Complete the Google Form. Creating a workspace account does not
+            register your team for the hackathon.
+          </p>
+          <Registration />
+        </li>
+        <li>
+          <h3 class="text-xl font-semibold">2. Set up your team</h3>
+          <p class="my-4 leading-relaxed text-ink/70">
+            Sign in, create or join a team, and save your project draft. Leaders
+            invite members and manage the final entry.
+          </p>
+          <a
+            href="/portal/"
+            class="inline-flex min-h-12 items-center font-semibold text-brand underline"
+          >
+            Open team workspace
+          </a>
+        </li>
+        <li>
+          <h3 class="text-xl font-semibold">3. Stay connected</h3>
+          <p class="my-4 leading-relaxed text-ink/70">
+            Join Discord for questions and team coordination. Follow the social
+            channels for event updates.
+          </p>
+          {communityLinks
+            .filter((link) => link.platform === 'discord')
+            .map((link) => (
+              <a
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex min-h-12 items-center font-semibold text-brand underline"
+              >
+                Join our Discord
+                <span class="sr-only"> (opens in a new tab)</span>
+              </a>
+            ))}
+        </li>
+      </ol>
     </section>
   </div>
   <FAQ />

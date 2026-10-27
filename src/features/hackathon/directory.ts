@@ -39,21 +39,21 @@ export const participationDetails = [
   {
     title: 'Eligibility',
     description:
-      'Participant eligibility and registration requirements are being confirmed.',
+      'Check the official registration form for eligibility requirements. Contact the organisers on Discord if you need clarification before registering.',
   },
   {
     title: 'Team formation',
     description:
-      'Team size and any matching arrangements will be published with registration.',
+      'Teams must have 2–5 members, including the leader. The leader creates a team in the workspace and shares a private invite link; every member signs in with their own account. Ask in Discord if you are looking for teammates.',
   },
   {
     title: 'Submissions',
     description:
-      'Submission format, deadlines, and project requirements will be published before the competition.',
+      'Prepare a project title, challenge, summary of at least 50 characters, HTTPS repository link, and PDF pitch deck up to 10 MB. A demo link is optional. Save drafts in the team workspace, then review and confirm your final entry.',
   },
   {
     title: 'Judging',
     description:
-      'The evaluation criteria and scoring rubric will be published before judging.',
+      'Judging criteria will be released soon. Assessment is scheduled for 11–14 November, followed by the top-five announcement on 15 November. Follow the community channels for the criteria.',
   },
 ] as const

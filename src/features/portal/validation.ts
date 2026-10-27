@@ -103,3 +103,10 @@ export function formatDeadline(value: string | null): string {
       }).format(new Date(value)) + ' MYT'
     : 'Not announced'
 }
+
+export function malaysiaDateTimeInput(value: string | null): string {
+  if (!value || !Number.isFinite(Date.parse(value))) return ''
+  return new Date(Date.parse(value) + 8 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 16)
+}

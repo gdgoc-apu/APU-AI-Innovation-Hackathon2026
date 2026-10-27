@@ -81,6 +81,10 @@ export function TeamSetup({
           Join a team
         </PortalButton>
       </div>
+      <p className="mt-4 text-sm text-ink/70">
+        Teams need 2–5 members, including the leader. You can create the team
+        first, then invite your teammates.
+      </p>
       <form onSubmit={submit} className="mt-6 space-y-5" aria-busy={pending}>
         <label htmlFor="member-name" className="block text-sm font-medium">
           Your name

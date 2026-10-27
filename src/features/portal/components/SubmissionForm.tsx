@@ -13,6 +13,7 @@ import {
 import { SubmissionReceipt } from './SubmissionReceipt'
 import { DeckDownload } from './DeckDownload'
 import { inputStyle, Notice, PortalButton } from './PortalUI'
+import { PortalHelp } from './PortalHelp'
 
 function draftFrom(entry: Submission | null): SubmissionDraft {
   return entry
@@ -517,6 +518,7 @@ export function SubmissionForm({
           </button>
         </div>
       </form>
+      {!error && <PortalHelp />}
     </div>
   )
 }

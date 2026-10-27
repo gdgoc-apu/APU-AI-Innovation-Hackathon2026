@@ -252,7 +252,6 @@ export function SubmissionPortal({ review = false }: { review?: boolean }) {
       {auth.error && <Notice error>{auth.error}</Notice>}
       {!session ? (
         <>
-          {!review && <PortalProgress stage={0} />}
           <SignInForm
             client={client}
             returnPath={review ? '/portal/review/' : '/portal/'}

@@ -2,7 +2,12 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import type { PortalClient } from '../client'
 import type { PortalSettings, Submission } from '../types'
 import { listSubmissions, portalError, updateSettings } from '../api'
-import { formatDeadline, isHttpsUrl } from '../validation'
+import {
+  formatDeadline,
+  isHttpsUrl,
+  malaysiaDateTimeInput,
+} from '../validation'
+import { submissionDeadline } from '../../hackathon/content'
 import { DeckDownload } from './DeckDownload'
 import { inputStyle, Notice, PortalButton } from './PortalUI'
 
@@ -15,11 +20,7 @@ export function OrganizerDashboard({
 }) {
   const [settings, setSettings] = useState(initialSettings)
   const [deadline, setDeadline] = useState(() =>
-    initialSettings.deadline
-      ? new Date(Date.parse(initialSettings.deadline) + 8 * 60 * 60 * 1000)
-          .toISOString()
-          .slice(0, 16)
-      : '',
+    malaysiaDateTimeInput(initialSettings.deadline),
   )
   const [open, setOpen] = useState(initialSettings.submissions_open)
   const [page, setPage] = useState(0)
@@ -95,6 +96,31 @@ export function OrganizerDashboard({
           Current deadline: {formatDeadline(settings.deadline)}. Changes are
           enforced by the database for every team.
         </p>
+        {Date.parse(settings.deadline ?? '') !==
+          Date.parse(submissionDeadline) && (
+          <div className="mt-4">
+            <Notice>
+              The website publishes {formatDeadline(submissionDeadline)} as the
+              submission deadline. The saved portal deadline differs. Review and
+              save the matching deadline below if the published schedule is
+              correct.
+            </Notice>
+            <PortalButton
+              type="button"
+              variant="secondary"
+              className="mt-3"
+              disabled={saving}
+              onClick={() =>
+                setDeadline(malaysiaDateTimeInput(submissionDeadline))
+              }
+            >
+              Use published deadline
+            </PortalButton>
+            <p className="mt-2 text-xs text-ink/70">
+              This fills the field only. Save the submission window to apply it.
+            </p>
+          </div>
+        )}
         <div className="mt-5 flex flex-wrap items-end gap-5">
           <label className="text-sm font-medium" htmlFor="deadline">
             Deadline (Malaysia time)

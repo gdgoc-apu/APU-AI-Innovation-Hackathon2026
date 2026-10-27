@@ -53,6 +53,12 @@ async function mockBackend(context, signedIn = false) {
     entry: null,
     emailRequests: 0,
     failEmail: false,
+    organizer: false,
+    settings: {
+      id: true,
+      submissions_open: true,
+      deadline: '2099-01-01T00:00:00Z',
+    },
   }
   if (signedIn)
     await context.addInitScript(
@@ -63,7 +69,9 @@ async function mockBackend(context, signedIn = false) {
     const request = route.request()
     const url = new URL(request.url())
     const table = url.pathname.split('/').pop()
-    const body = request.postDataJSON()
+    const body = request.headers()['content-type']?.includes('application/json')
+      ? request.postDataJSON()
+      : null
     let result = []
     const object = request.headers().accept?.includes('vnd.pgrst.object')
     if (url.pathname.includes('/auth/')) {
@@ -79,13 +87,14 @@ async function mockBackend(context, signedIn = false) {
         }
       }
       result = table === 'user' ? user : {}
-    } else if (table === 'portal_settings')
-      result = {
-        id: true,
-        submissions_open: true,
-        deadline: '2099-01-01T00:00:00Z',
-      }
-    else if (table === 'portal_organizers') result = []
+    } else if (url.pathname.startsWith('/storage/v1/'))
+      result = { Key: 'pitch-decks/test.pdf' }
+    else if (table === 'portal_settings') {
+      if (request.method() === 'PATCH')
+        state.settings = { ...state.settings, ...body }
+      result = state.settings
+    } else if (table === 'portal_organizers')
+      result = state.organizer ? [{ user_id: userId }] : []
     else if (table === 'portal_team_members') result = state.members
     else if (table === 'portal_teams')
       result = object ? state.team : state.team ? [state.team] : []
@@ -158,7 +167,7 @@ async function run() {
       content: 'astro-dev-toolbar {display:none !important}',
     })
     await page
-      .getByRole('heading', { name: 'Welcome to your workspace' })
+      .getByRole('heading', { name: 'Sign in or create an account' })
       .waitFor()
     await page.screenshot({
       path: 'docs/design-references/portal-flow-sign-in.png',
@@ -185,6 +194,20 @@ async function run() {
     assert.equal(
       await page.getByLabel('Your email', { exact: true }).inputValue(),
       'participant@example.test',
+    )
+    await page.goto(
+      `${base}/portal/?error=access_denied&error_description=expired`,
+      { waitUntil: 'networkidle' },
+    )
+    assert.match(
+      await page.getByRole('alert').innerText(),
+      /Sign-in could not be completed/,
+    )
+    assert.ok(
+      await page
+        .getByRole('alert')
+        .getByRole('link', { name: /Ask the organisers on Discord/ })
+        .isVisible(),
     )
     await context.close()
 
@@ -213,6 +236,17 @@ async function run() {
     await p.getByRole('button', { name: 'Create team & continue' }).click()
     await p.getByLabel('Project title', { exact: true }).waitFor()
     await p.getByLabel('Project title', { exact: true }).fill('Campus helper')
+    await p
+      .locator('header')
+      .getByRole('link', { name: 'Workspace', exact: true })
+      .waitFor()
+    assert.equal(
+      await p
+        .locator('header')
+        .getByRole('link', { name: 'Workspace', exact: true })
+        .getAttribute('href'),
+      '#portal-content',
+    )
     await p.getByRole('button', { name: 'Team (1)', exact: true }).click()
     await p.getByRole('button', { name: 'Create member invite link' }).click()
     await p.getByLabel('Private team invite link').waitFor()
@@ -240,8 +274,25 @@ async function run() {
         { exact: true },
       )
       .waitFor()
-    // Simulate an existing uploaded deck. Live storage is never contacted.
-    state.entry.deck_path = `${userId}/test-deck.pdf`
+    await p.getByLabel('Pitch deck PDF', { exact: true }).setInputFiles({
+      name: 'invalid.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('not a pdf'),
+    })
+    await p.getByRole('button', { name: 'Save draft', exact: true }).click()
+    await p.getByRole('alert').waitFor()
+    assert.match(
+      await p.getByRole('alert').innerText(),
+      /does not appear to be a PDF/,
+    )
+    await p.getByLabel('Pitch deck PDF', { exact: true }).setInputFiles({
+      name: 'pitch-deck.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'),
+    })
+    await p.getByRole('button', { name: 'Save draft', exact: true }).click()
+    await p.getByText('A saved PDF is attached.', { exact: false }).waitFor()
+    assert.ok(state.entry.deck_path)
     await p.reload({ waitUntil: 'networkidle' })
     await p.getByRole('button', { name: 'Review final entry' }).click()
     await p.getByRole('heading', { name: 'Ready to submit?' }).waitFor()
@@ -276,7 +327,7 @@ async function run() {
     })
     await p.getByRole('button', { name: 'Sign out', exact: true }).click()
     await p
-      .getByRole('heading', { name: 'Welcome to your workspace' })
+      .getByRole('heading', { name: 'Sign in or create an account' })
       .waitFor()
     await workspace.close()
 
@@ -307,12 +358,55 @@ async function run() {
       path: 'docs/design-references/portal-flow-mobile.png',
       fullPage: true,
     })
+    const mobileSignIn = m
+      .locator('header')
+      .getByRole('link', { name: 'Sign in', exact: true })
+    assert.ok(await mobileSignIn.isVisible())
+    const menuToggle = m.getByRole('button', { name: 'Open navigation menu' })
+    await menuToggle.click()
+    await m
+      .locator('#primary-menu')
+      .getByRole('link', { name: 'Event', exact: true })
+      .waitFor()
+    await m.keyboard.press('Escape')
+    assert.equal(await menuToggle.getAttribute('aria-expanded'), 'false')
+    await menuToggle.click()
+    await m.getByLabel('Your email', { exact: true }).click()
+    assert.equal(await menuToggle.getAttribute('aria-expanded'), 'false')
+    for (const width of [320, 768]) {
+      await m.setViewportSize({ width, height: 844 })
+      assert.ok(await mobileSignIn.isVisible())
+      assert.equal(
+        await m.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        ),
+        false,
+      )
+      await m.screenshot({
+        path: `docs/design-references/auth-header-${width}.png`,
+        fullPage: true,
+      })
+    }
+    await m.goto(base, { waitUntil: 'networkidle' })
+    assert.ok(
+      await m
+        .locator('header')
+        .getByRole('link', { name: 'Sign in', exact: true })
+        .isVisible(),
+    )
+    await m
+      .locator('header')
+      .getByRole('link', { name: 'Sign in', exact: true })
+      .click()
+    await m
+      .getByRole('heading', { name: 'Sign in or create an account' })
+      .waitFor()
     await mobile.close()
     const joined = await browser.newContext({
       viewport: { width: 390, height: 844 },
       reducedMotion: 'reduce',
     })
-    await mockBackend(joined, true)
+    const joinedState = await mockBackend(joined, true)
     const j = await joined.newPage()
     await j.goto(
       `${base}/portal/#invite=55555555-5555-4555-8555-555555555555`,
@@ -332,7 +426,69 @@ async function run() {
     )
     await j.goto(`${base}/portal/review/`, { waitUntil: 'networkidle' })
     await j.getByRole('link', { name: 'Go to my team workspace' }).waitFor()
+    joinedState.organizer = true
+    await j.reload({ waitUntil: 'networkidle' })
+    await j.getByRole('button', { name: 'Use published deadline' }).click()
+    assert.equal(
+      await j.getByLabel('Deadline (Malaysia time)').inputValue(),
+      '2026-11-10T23:59',
+    )
+    await j.getByRole('button', { name: 'Save submission window' }).click()
+    await j.getByText('Submission window updated.', { exact: true }).waitFor()
+    assert.equal(
+      Date.parse(joinedState.settings.deadline),
+      Date.parse('2026-11-10T23:59:00+08:00'),
+    )
     await joined.close()
+    const publicContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'reduce',
+    })
+    await mockBackend(publicContext)
+    const publicPage = await publicContext.newPage()
+    for (const route of ['event', 'community']) {
+      await publicPage.goto(`${base}/${route}/`, { waitUntil: 'networkidle' })
+      assert.equal(
+        await publicPage.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        ),
+        false,
+      )
+      if (route === 'event') {
+        assert.ok(
+          (await publicPage.locator('main').innerText()).includes(
+            '2–5 members',
+          ),
+        )
+        assert.equal(
+          await publicPage
+            .getByText('shows what will be confirmed before registration.')
+            .count(),
+          0,
+        )
+      } else {
+        assert.equal(
+          await publicPage
+            .getByRole('link', { name: /Join our Discord/ })
+            .count(),
+          2,
+        )
+        assert.equal(
+          await publicPage
+            .getByRole('heading', { name: 'Speakers', exact: true })
+            .count(),
+          0,
+        )
+      }
+      await publicPage.addStyleTag({
+        content: 'astro-dev-toolbar {display:none !important}',
+      })
+      await publicPage.screenshot({
+        path: `docs/design-references/launch-${route}-390.png`,
+        fullPage: true,
+      })
+    }
+    await publicContext.close()
     console.log(
       'PASS: inbox recovery, resend cooldown, team creation, invite generation, unsaved view switching, draft save, review/back, final submission, roster lock, sign-out, mobile invite and overflow.',
     )
