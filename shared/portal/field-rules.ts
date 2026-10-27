@@ -230,7 +230,6 @@ export type SubmissionDraftFields = {
   summary: string
   repository_url: string
   demo_url: string
-  video_url: string
 }
 
 export const emptySubmissionDraft: SubmissionDraftFields = {
@@ -240,7 +239,6 @@ export const emptySubmissionDraft: SubmissionDraftFields = {
   summary: '',
   repository_url: '',
   demo_url: '',
-  video_url: '',
 }
 
 export function isHttpsUrl(value: string): boolean {
@@ -271,18 +269,18 @@ export function validateSubmissionDraft(
     errors.push('Summary must be 2,000 characters or fewer.')
   if (draft.track_id && !isProblemStatementId(draft.track_id))
     errors.push('Choose one of the listed challenges.')
-  for (const field of ['repository_url', 'demo_url'] as const) {
+  for (const field of ['repository_url'] as const) {
     if (
       draft[field] &&
       (!isHttpsUrl(draft[field]) || draft[field].length > 500)
     )
       errors.push(
-        `${field === 'repository_url' ? 'Repository' : 'Demo'} must be an HTTPS URL of at most 500 characters, without login credentials.`,
+        `Repository must be an HTTPS URL of at most 500 characters, without login credentials.`,
       )
   }
   if (
-    draft.video_url &&
-    (draft.video_url.length > 500 || videoLinkProblem(draft.video_url) !== null)
+    draft.demo_url &&
+    (draft.demo_url.length > 500 || videoLinkProblem(draft.demo_url) !== null)
   )
     errors.push(`${videoLink.label} must be a YouTube or Google Drive link.`)
   if (final) {
@@ -301,11 +299,10 @@ export function validateSubmissionDraft(
 export type SubmissionStatus = 'draft' | 'submitted'
 
 /** A team entry as the database row and the API both return it, so no surface needs a mapper. */
-export type SubmissionFields = Omit<SubmissionDraftFields, 'video_url'> & {
+export type SubmissionFields = SubmissionDraftFields & {
   id: string
   owner_id: string
   deck_path: string | null
-  video_url: string | null
   status: SubmissionStatus
   version: number
   created_at: string

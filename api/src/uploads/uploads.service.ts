@@ -20,6 +20,7 @@ import {
 } from '../../../shared/portal/field-rules'
 import { STORAGE, type StoragePort } from './s3-storage'
 import { FILE_ACCESS, type FileAccess } from './file-access'
+import { DECK_LEADER_REFUSAL } from '../submissions/submission'
 
 const downloadSeconds = 5 * 60
 
@@ -35,6 +36,7 @@ export class UploadsService {
   async sign(
     input: unknown,
     userId: string,
+    token: string,
   ): Promise<{ key: string; url: string }> {
     const body = asObject(input)
     const kind = typeof body.kind === 'string' ? body.kind : ''
@@ -52,6 +54,16 @@ export class UploadsService {
       type: contentType,
     })
     if (!isUploadKind(kind) || problem !== null) throw refusal(kind, problem)
+    // The deck is stored on the leader's row under the leader's prefix, so anyone else would
+    // only upload an object that could never be recorded.
+    if (
+      kind === 'deck' &&
+      !(await this.checked(() => this.access.leadsTeam(token, userId)))
+    )
+      throw new ForbiddenException({
+        code: 'not_leader',
+        message: DECK_LEADER_REFUSAL,
+      })
 
     const extension = resolveUploadExtension(kind, fileName) ?? ''
     const key = `${userId}/${randomUUID()}${extension}`
@@ -76,7 +88,11 @@ export class UploadsService {
         code: 'not_found',
         message: 'That file is not available.',
       })
-    if (!(await this.mayRead({ token, userId, kind, key })))
+    if (
+      !(await this.checked(() =>
+        this.access.mayRead({ token, userId, kind, key }),
+      ))
+    )
       throw new ForbiddenException({
         code: 'forbidden',
         message: 'You do not have access to that file.',
@@ -116,14 +132,10 @@ export class UploadsService {
     return `${this.config.aws.prefixes[kind]}/${key}`
   }
 
-  private async mayRead(input: {
-    token: string
-    userId: string
-    kind: UploadKind
-    key: string
-  }): Promise<boolean> {
+  /** A lookup the caller's own rows answer; an outage is reported, never read as "no". */
+  private async checked<T>(lookup: () => Promise<T>): Promise<T> {
     try {
-      return await this.access.mayRead(input)
+      return await lookup()
     } catch (error) {
       if (!(error instanceof CallerLookupError)) throw error
       throw new ServiceUnavailableException({

@@ -9,8 +9,12 @@ export class UploadsController {
   constructor(private readonly uploads: UploadsService) {}
 
   @Post('sign')
-  sign(@Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
-    return this.uploads.sign(body, user.id)
+  sign(
+    @Body() body: unknown,
+    @CurrentUser() user: AuthenticatedUser,
+    @AccessToken() token: string,
+  ) {
+    return this.uploads.sign(body, user.id, token)
   }
 
   @Post('remove')

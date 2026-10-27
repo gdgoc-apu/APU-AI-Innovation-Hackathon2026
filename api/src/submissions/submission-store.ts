@@ -1,10 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { API_CONFIG, type ApiConfig } from '../config'
-import { callerClient } from '../supabase/caller'
+import { callerClient, teamOf } from '../supabase/caller'
 import type { SubmissionDraftFields } from '../../../shared/portal/field-rules'
 import type { Submission } from './submission'
 
 export const SUBMISSION_STORE = Symbol('SUBMISSION_STORE')
+
+const logger = new Logger('Submissions')
 
 export type SubmissionStoreFailure =
   'closed' | 'locked' | 'conflict' | 'unavailable'
@@ -35,7 +38,7 @@ export interface SubmissionStore {
     draft: SubmissionDraftFields,
     version: number | null,
   ): Promise<Submission>
-  /** Records a key the API itself signed; null when the caller owns no entry. */
+  /** Records a key the API itself signed, creating the draft when needed; null when the caller leads no team. */
   attachDeck(
     token: string,
     userId: string,
@@ -58,28 +61,13 @@ export class SupabaseSubmissionStore implements SubmissionStore {
 
   async read(token: string, userId: string): Promise<Submission | null> {
     const client = this.client(token)
-    const membership = await client
-      .from('portal_team_members')
-      .select('team_id')
-      .eq('user_id', userId)
-      .maybeSingle()
-    if (membership.error !== null)
-      throw new SubmissionStoreError('unavailable', membership.error.message)
-    if (membership.data === null) return null
-
-    const team = await client
-      .from('portal_teams')
-      .select('leader_id')
-      .eq('id', membership.data.team_id)
-      .maybeSingle()
-    if (team.error !== null)
-      throw new SubmissionStoreError('unavailable', team.error.message)
-    if (team.data === null) return null
+    const team = await this.team(client, userId)
+    if (team === null) return null
 
     const entry = await client
       .from('submissions')
       .select('*')
-      .eq('owner_id', team.data.leader_id)
+      .eq('owner_id', team.leaderId)
       .maybeSingle()
     if (entry.error !== null)
       throw new SubmissionStoreError('unavailable', entry.error.message)
@@ -99,7 +87,7 @@ export class SupabaseSubmissionStore implements SubmissionStore {
         .insert({ ...draft, owner_id: userId, status: 'draft' })
         .select('*')
         .single()
-      if (created.error !== null) throw failure(created.error.code)
+      if (created.error !== null) throw failure(created.error)
       return created.data as Submission
     }
 
@@ -111,7 +99,7 @@ export class SupabaseSubmissionStore implements SubmissionStore {
       .eq('version', version)
       .select('*')
       .maybeSingle()
-    if (updated.error !== null) throw failure(updated.error.code)
+    if (updated.error !== null) throw failure(updated.error)
     if (updated.data === null)
       throw new SubmissionStoreError(
         'conflict',
@@ -126,14 +114,24 @@ export class SupabaseSubmissionStore implements SubmissionStore {
     key: string,
   ): Promise<Submission | null> {
     const client = this.client(token)
+    const team = await this.team(client, userId)
+    if (team === null || team.leaderId !== userId) return null
     const updated = await client
       .from('submissions')
       .update({ deck_path: key })
       .eq('owner_id', userId)
       .select('*')
       .maybeSingle()
-    if (updated.error !== null) throw failure(updated.error.code)
-    return (updated.data as Submission | null) ?? null
+    if (updated.error !== null) throw failure(updated.error)
+    if (updated.data !== null) return updated.data as Submission
+    // A deck can be attached before the draft is saved, so the row is created here.
+    const created = await client
+      .from('submissions')
+      .insert({ owner_id: userId, deck_path: key })
+      .select('*')
+      .single()
+    if (created.error !== null) throw failure(created.error)
+    return created.data as Submission
   }
 
   async finaliseContext(
@@ -141,14 +139,8 @@ export class SupabaseSubmissionStore implements SubmissionStore {
     userId: string,
   ): Promise<FinaliseContext> {
     const client = this.client(token)
-    const membership = await client
-      .from('portal_team_members')
-      .select('team_id')
-      .eq('user_id', userId)
-      .maybeSingle()
-    if (membership.error !== null)
-      throw new SubmissionStoreError('unavailable', membership.error.message)
-    if (membership.data === null)
+    const team = await this.team(client, userId)
+    if (team === null)
       return {
         isLeader: false,
         memberCount: 0,
@@ -157,18 +149,10 @@ export class SupabaseSubmissionStore implements SubmissionStore {
         version: null,
       }
 
-    const team = await client
-      .from('portal_teams')
-      .select('leader_id')
-      .eq('id', membership.data.team_id)
-      .maybeSingle()
-    if (team.error !== null)
-      throw new SubmissionStoreError('unavailable', team.error.message)
-
     const roster = await client
       .from('portal_team_members')
       .select('user_id', { count: 'exact', head: true })
-      .eq('team_id', membership.data.team_id)
+      .eq('team_id', team.teamId)
     if (roster.error !== null)
       throw new SubmissionStoreError('unavailable', roster.error.message)
 
@@ -181,7 +165,7 @@ export class SupabaseSubmissionStore implements SubmissionStore {
       throw new SubmissionStoreError('unavailable', entry.error.message)
 
     return {
-      isLeader: team.data?.leader_id === userId,
+      isLeader: team.leaderId === userId,
       memberCount: roster.count ?? 0,
       hasDeck: !!entry.data?.deck_path,
       status: entry.data?.status ?? null,
@@ -202,7 +186,7 @@ export class SupabaseSubmissionStore implements SubmissionStore {
       .eq('version', version ?? -1)
       .select('id')
       .maybeSingle()
-    if (updated.error !== null) throw failure(updated.error.code)
+    if (updated.error !== null) throw failure(updated.error)
     if (updated.data === null)
       throw new SubmissionStoreError(
         'conflict',
@@ -213,9 +197,21 @@ export class SupabaseSubmissionStore implements SubmissionStore {
   private client(token: string) {
     return callerClient(this.config, token)
   }
+
+  private team(client: SupabaseClient, userId: string) {
+    return teamOf(
+      client,
+      userId,
+      (message) => new SubmissionStoreError('unavailable', message),
+    )
+  }
 }
 
-function failure(code: string | undefined): SubmissionStoreError {
+function failure(error: {
+  code?: string
+  message?: string
+}): SubmissionStoreError {
+  const code = error.code
   if (code === '55000')
     return new SubmissionStoreError(
       'locked',
@@ -231,6 +227,22 @@ function failure(code: string | undefined): SubmissionStoreError {
       'conflict',
       'This team already has an entry. Refresh the portal to see it.',
     )
+  // The submission trigger raises 23514 with a sentence written for whoever is saving.
+  if (code === '23514')
+    return new SubmissionStoreError(
+      'conflict',
+      error.message ?? 'That change was not saved.',
+    )
+  // The table is behind this build, so retrying can never help and the caller is not at fault.
+  if (code === '42703' || code === 'PGRST204') {
+    logger.warn(`submissions: schema drift ${code} ${error.message}`)
+    return new SubmissionStoreError(
+      'unavailable',
+      'The portal database is missing a column this API needs, so nothing was saved. Ask an organiser to apply the latest schema.',
+    )
+  }
+  // An unmapped code means this table rejected something the API did not expect.
+  logger.warn(`submissions: unmapped database error ${code} ${error.message}`)
   return new SubmissionStoreError(
     'unavailable',
     'The entry could not be saved. Try again in a moment.',

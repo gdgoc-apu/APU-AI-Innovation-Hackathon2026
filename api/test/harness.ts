@@ -376,6 +376,8 @@ export class FakeStorage implements StoragePort {
 export class FakeAccess implements FileAccess {
   organisers = new Set<string>()
   submittedDecks = new Set<string>()
+  /** Whether the caller leads their team, which is who may be signed a deck target. */
+  leader = true
   /** Set to make the lookup itself fail, as a database outage would. */
   failure: string | null = null
 
@@ -389,6 +391,11 @@ export class FakeAccess implements FileAccess {
     if (input.key.startsWith(`${input.userId}/`)) return true
     if (this.organisers.has(input.userId)) return true
     return input.kind === 'deck' && this.submittedDecks.has(input.key)
+  }
+
+  async leadsTeam(): Promise<boolean> {
+    if (this.failure !== null) throw new CallerLookupError(this.failure)
+    return this.leader
   }
 }
 
@@ -408,11 +415,33 @@ export class MemorySubmissionStore implements SubmissionStore {
     userId: string,
     key: string,
   ): Promise<Submission | null> {
-    const entry = this.entries.get(userId)
-    if (!entry || entry.status === 'submitted') return null
-    const updated: Submission = { ...entry, deck_path: key }
-    this.entries.set(userId, updated)
-    return updated
+    if (!this.leader) return null
+    const existing = this.entries.get(userId)
+    if (existing?.status === 'submitted') return null
+    const stamp = new Date().toISOString()
+    if (existing) {
+      const updated: Submission = {
+        ...existing,
+        deck_path: key,
+        updated_at: stamp,
+      }
+      this.entries.set(userId, updated)
+      return updated
+    }
+    this.counter += 1
+    const created: Submission = {
+      id: `submission-${this.counter}`,
+      owner_id: userId,
+      ...toDraftFields({}),
+      deck_path: key,
+      status: 'draft',
+      version: 1,
+      created_at: stamp,
+      updated_at: stamp,
+      submitted_at: null,
+    }
+    this.entries.set(userId, created)
+    return created
   }
 
   async finaliseContext(
@@ -478,7 +507,6 @@ export class MemorySubmissionStore implements SubmissionStore {
         owner_id: userId,
         ...draft,
         deck_path: null,
-        video_url: null,
         status: 'draft',
         version: 1,
         created_at: stamp,

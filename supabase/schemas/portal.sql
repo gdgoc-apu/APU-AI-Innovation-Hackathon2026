@@ -96,9 +96,6 @@ begin
       or new.repository_url = '' or new.deck_path is null then
       raise exception 'Complete the team, project, challenge, summary, repository, and pitch deck before submitting.' using errcode = '23514';
     end if;
-    if not exists (select 1 from storage.objects where bucket_id = 'pitch-decks' and name = new.deck_path) then
-      raise exception 'Upload your pitch deck before submitting.' using errcode = '23514';
-    end if;
     new.submitted_at := statement_timestamp();
   end if;
   return new;

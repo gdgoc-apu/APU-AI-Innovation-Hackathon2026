@@ -161,36 +161,26 @@ export function OnboardingForm({
           <PortalDropzone
             token={token}
             kind="resume"
+            savedFile={Boolean(initial?.resumePath) && !dropResume}
             onUploaded={(key) => {
               discard(uploadedKey)
               setUploadedKey(key)
               setDropResume(false)
             }}
             onRemoved={() => {
-              discard(uploadedKey)
-              setUploadedKey(null)
+              if (uploadedKey) {
+                discard(uploadedKey)
+                setUploadedKey(null)
+                return
+              }
+              setDropResume(true)
             }}
           />
           <p className="text-sm text-ink/60">
             {dropResume
               ? 'Your resume will be removed when you save.'
-              : initial?.resumePath
-                ? 'A resume is on file. Upload another to replace it, or remove it.'
-                : 'Attach a single PDF, or skip this — it is not required.'}
+              : 'Attach a single PDF, or skip this — it is not required.'}
           </p>
-          {initial?.resumePath && !dropResume && (
-            <PortalButton
-              type="button"
-              variant="secondary"
-              className="min-h-11"
-              onClick={() => {
-                setUploadedKey(null)
-                setDropResume(true)
-              }}
-            >
-              Remove my resume
-            </PortalButton>
-          )}
         </div>
 
         <fieldset className="space-y-3 rounded-xl border border-ink/15 bg-white/70 p-4">

@@ -5,6 +5,10 @@ import type {
 
 export type Submission = SubmissionFields
 
+/** One wording for the deck refusal, shared by the sign and record steps. */
+export const DECK_LEADER_REFUSAL =
+  'Only the team leader can attach the pitch deck.'
+
 /** The draft fields already use the column names, so one shape is the wire contract and the row. */
 export function toDraftFields(
   value: Record<string, unknown>,
@@ -16,7 +20,6 @@ export function toDraftFields(
     summary: text(value.summary),
     repository_url: text(value.repository_url),
     demo_url: text(value.demo_url),
-    video_url: text(value.video_url),
   }
 }
 

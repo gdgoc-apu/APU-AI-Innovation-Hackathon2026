@@ -110,7 +110,9 @@ test('uploads are one-shot signed targets that belong to one caller', async (t) 
         })
         assert.equal(response.status, 201)
         assert.equal(doubles.storage.signed[1]?.bucket, 'test-bucket')
-        assert.ok(doubles.storage.signed[1]?.key.startsWith(`resumes/${USER_ID}/`))
+        assert.ok(
+          doubles.storage.signed[1]?.key.startsWith(`resumes/${USER_ID}/`),
+        )
       },
     )
 
@@ -242,6 +244,48 @@ test('uploads are one-shot signed targets that belong to one caller', async (t) 
       })
       assert.equal(response.status, 422)
       assert.equal(response.body.message, 'Choose a pitch deck or a resume.')
+    })
+
+    await t.test('a member is not signed a deck target', async () => {
+      doubles.access.leader = false
+      try {
+        const before = doubles.storage.signed.length
+        const response = await post('/v1/uploads/sign', {
+          kind: 'deck',
+          fileName: 'deck.pdf',
+          contentType: 'application/pdf',
+          size: 1024,
+        })
+        assert.equal(response.status, 403)
+        assert.equal(response.body.code, 'not_leader')
+        assert.equal(
+          response.body.message,
+          'Only the team leader can attach the pitch deck.',
+        )
+        assert.equal(
+          doubles.storage.signed.length,
+          before,
+          'a refused caller must not leave an object that could never be recorded',
+        )
+      } finally {
+        doubles.access.leader = true
+      }
+    })
+
+    await t.test('a member still uploads their own resume', async () => {
+      doubles.access.leader = false
+      try {
+        const response = await post('/v1/uploads/sign', {
+          kind: 'resume',
+          fileName: 'cv.pdf',
+          contentType: 'application/pdf',
+          size: 2048,
+        })
+        assert.equal(response.status, 201)
+        assert.ok(response.body.key.startsWith(`${USER_ID}/`))
+      } finally {
+        doubles.access.leader = true
+      }
     })
   } finally {
     await app.close()

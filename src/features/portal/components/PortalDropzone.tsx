@@ -24,16 +24,22 @@ type Failure = {
     | null
 }
 
+type Current =
+  | { kind: 'session'; fileName: string; size: number; fileId: string }
+  | { kind: 'saved' }
+
 export function PortalDropzone({
   token,
   kind,
   note,
+  savedFile = false,
   onUploaded,
   onRemoved,
 }: {
   token: string
   kind: UploadKind
   note?: string
+  savedFile?: boolean
   onUploaded: (key: string) => Promise<void> | void
   onRemoved?: () => Promise<void> | void
 }) {
@@ -42,7 +48,18 @@ export function PortalDropzone({
   const [percent, setPercent] = useState<number | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [uploaded, setUploaded] = useState<Uploaded | null>(null)
-  const [accepting, setAccepting] = useState(true)
+  // A stored file opens the drop area only once its card's Replace is pressed.
+  const [accepting, setAccepting] = useState(!savedFile)
+  const current: Current | null = uploaded
+    ? {
+        kind: 'session',
+        fileName: uploaded.fileName,
+        size: uploaded.size,
+        fileId: uploaded.fileId,
+      }
+    : savedFile
+      ? { kind: 'saved' }
+      : null
   const record = useRef(onUploaded)
   record.current = onUploaded
   const forget = useRef(onRemoved)
@@ -127,7 +144,10 @@ export function PortalDropzone({
     })
     instance.on('restriction-failed', () => {
       setPercent(null)
-      setFailure({ message: refusal(rule), retry: null })
+      // A refusal must not hide a failure that still has an action.
+      setFailure((previous) =>
+        previous?.retry ? previous : { message: refusal(rule), retry: null },
+      )
     })
 
     setUppy(instance)
@@ -163,31 +183,35 @@ export function PortalDropzone({
   }
 
   function remove() {
-    if (!uploaded) return
-    uppy?.removeFile(uploaded.fileId)
-    setUploaded(null)
+    if (current?.kind === 'session') {
+      uppy?.removeFile(current.fileId)
+      setUploaded(null)
+    }
     setAccepting(true)
     setFailure(null)
     void Promise.resolve(forget.current?.()).catch(() => undefined)
   }
 
-  // The confirmation stays until a replacement lands, so a failed swap keeps it.
+  // The card stays until a replacement lands, so a failed swap keeps it.
   function replace() {
-    if (!uploaded) return
-    uppy?.removeFile(uploaded.fileId)
+    if (current?.kind === 'session') uppy?.removeFile(current.fileId)
     setAccepting(true)
     setFailure(null)
   }
 
   return (
     <div className="space-y-2">
-      {uploaded && (
+      {current && (
         <div className="rounded-xl border border-leaf/20 bg-panel-green p-4">
           <p role="status" className="text-sm font-medium break-all text-ink">
-            {uploaded.fileName} uploaded.
+            {current.kind === 'session'
+              ? `${current.fileName} uploaded.`
+              : `${labelOf(rule)} PDF is on file.`}
           </p>
           <p className="mt-1 text-sm text-ink/70">
-            {labelOf(rule)} PDF · {describeSize(uploaded.size)}
+            {current.kind === 'session'
+              ? `${labelOf(rule)} PDF · ${describeSize(current.size)}`
+              : 'Saved earlier · size unknown'}
           </p>
           {!accepting && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -213,7 +237,7 @@ export function PortalDropzone({
           )}
         </div>
       )}
-      {accepting && uppy && (
+      {accepting && !failure?.retry && uppy && (
         <UppyContextProvider uppy={uppy}>
           <Dropzone note={note ?? refusal(rule)} />
         </UppyContextProvider>

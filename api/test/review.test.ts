@@ -23,7 +23,6 @@ function submission(
     summary: 'A summary that is long enough to satisfy the finalise rule.',
     repository_url: 'https://git.example.com/quiet',
     demo_url: '',
-    video_url: null,
     deck_path: `${USER_ID}/deck.pdf`,
     status: 'draft',
     version: 1,

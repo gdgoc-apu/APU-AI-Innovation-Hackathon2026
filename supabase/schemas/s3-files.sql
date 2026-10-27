@@ -1,7 +1,7 @@
 -- Apply ONCE, after portal.sql, profiles.sql, teams.sql, and judges.sql.
 -- Files live in S3 now. This file retires the Supabase Storage policies and the deck
--- existence check that pointed at them, and adds the optional demo video link. The empty
--- buckets themselves are deleted through the Storage API as a deployment step; see below.
+-- existence check that pointed at them. The empty buckets themselves are deleted through the
+-- Storage API as a deployment step; see below.
 begin;
 
 -- Uploads and downloads are signed by the API, so no policy may describe file access any more.
@@ -52,18 +52,5 @@ begin
   return new;
 end;
 $$;
-
--- Optional demo video. The key is owner-prefixed, like the deck, so it cannot point at someone else's file.
-alter table public.submissions
-  add column if not exists video_url text;
-
-alter table public.submissions
-  add constraint submissions_video_url_link
-  check (
-    video_url is null
-    or video_url = ''
-    or video_url ~ '^https?://(www\.|m\.)?(youtube\.com/(watch\?v=|shorts/|embed/|live/)|youtu\.be/)'
-    or video_url ~ '^https?://drive\.google\.com/file/d/'
-  );
 
 commit;

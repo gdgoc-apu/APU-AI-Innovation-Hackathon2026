@@ -72,7 +72,7 @@ Judges and organisers sign in to the staff app, which is a separate repository a
 
 ### Retire Supabase Storage
 
-Finally, review and run **`supabase/schemas/s3-files.sql` once**. It drops every Storage policy created earlier, removes the deck-existence check from the submission guard (S3 objects never appear in `storage.objects`), and adds the optional `video_url` link column.
+Finally, review and run **`supabase/schemas/s3-files.sql` once**. It drops every Storage policy created earlier, and removes the deck-existence check from the submission guard (S3 objects never appear in `storage.objects`). It adds no columns: the optional demo video link lives in the existing `demo_url` column.
 
 It cannot delete the buckets: Supabase refuses direct deletes from `storage.objects` and `storage.buckets` (`42501 Direct deletion from storage tables is not allowed`), so empty and delete both buckets in the dashboard under Storage. Do this as part of the switch — while the buckets still hold files, every `deck_path` and `resume_path` in the database points at a file the portal can no longer reach, so re-upload anything worth keeping first.
 

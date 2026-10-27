@@ -28,7 +28,6 @@ function draftFrom(entry: Submission | null): SubmissionDraft {
         summary: entry.summary,
         repository_url: entry.repository_url,
         demo_url: entry.demo_url,
-        video_url: entry.video_url ?? '',
       }
     : { ...emptyDraft }
 }
@@ -374,7 +373,7 @@ export function SubmissionForm({
             </span>
           </div>
           <label className="block text-sm font-medium" htmlFor="demo">
-            Demo link{' '}
+            {videoLink.label}{' '}
             <span className="font-normal text-ink/65">(optional)</span>
             <input
               id="demo"
@@ -382,25 +381,12 @@ export function SubmissionForm({
               value={draft.demo_url}
               onChange={(e) => change('demo_url', e.target.value)}
               maxLength={500}
-              placeholder="https://your-demo.example"
-              className={inputStyle}
-            />
-          </label>
-          <label className="block text-sm font-medium" htmlFor="video">
-            {videoLink.label}{' '}
-            <span className="font-normal text-ink/65">(optional)</span>
-            <input
-              id="video"
-              type="url"
-              value={draft.video_url}
-              onChange={(e) => change('video_url', e.target.value)}
-              maxLength={500}
               placeholder="https://youtu.be/…"
-              aria-describedby="video-help"
+              aria-describedby="demo-help"
               className={inputStyle}
             />
             <span
-              id="video-help"
+              id="demo-help"
               className="mt-1 block text-sm font-normal text-ink/65"
             >
               {videoLink.hint}
@@ -413,6 +399,7 @@ export function SubmissionForm({
                 token={token}
                 kind="deck"
                 note="PDF only, up to 10 MB."
+                savedFile={Boolean(saved?.deck_path)}
                 onUploaded={recordDeck}
               />
             ) : null}
@@ -421,10 +408,7 @@ export function SubmissionForm({
               className="mt-2 block text-xs font-normal text-ink/65"
             >
               PDF only, up to 10 MB. Your team members and organisers can view
-              the saved file.{' '}
-              {saved?.deck_path
-                ? 'A saved PDF is attached.'
-                : 'No saved PDF yet.'}
+              the saved file.
             </span>
           </div>
         </fieldset>

@@ -434,40 +434,6 @@ test('database ownership, organiser access, deadline, finalization, and storage 
         assert.equal(own.rows[0]?.resume_path, resumeB)
       },
     )
-    await t.test(
-      'a demo video is a link from YouTube or Google Drive',
-      async () => {
-        await db.exec('reset role')
-        const deck = `${organizer}/55555555-5555-4555-8555-555555555555.pdf`
-        const saved = await db.query<{ video_url: string }>(
-          `insert into public.submissions (owner_id, project_title, track_id, summary, repository_url, deck_path, video_url)
-           values ($1, 'Video check', 'campus', $2, 'https://github.com/example/video', $3, $4)
-           returning video_url`,
-          [organizer, 'A'.repeat(60), deck, 'https://youtu.be/dQw4w9WgXcQ'],
-        )
-        assert.equal(saved.rows[0]?.video_url, 'https://youtu.be/dQw4w9WgXcQ')
-        const drive = await db.query(
-          'update public.submissions set video_url = $1 where owner_id = $2 returning video_url',
-          ['https://drive.google.com/file/d/abc123/view', organizer],
-        )
-        assert.equal(
-          (drive.rows[0] as { video_url: string }).video_url,
-          'https://drive.google.com/file/d/abc123/view',
-        )
-        await assert.rejects(
-          db.query(
-            'update public.submissions set video_url = $1 where owner_id = $2',
-            ['https://vimeo.com/12345', organizer],
-          ),
-        )
-        await assert.rejects(
-          db.query(
-            'update public.submissions set video_url = $1 where owner_id = $2',
-            ['demo.mp4', organizer],
-          ),
-        )
-      },
-    )
   } finally {
     await db.close()
   }

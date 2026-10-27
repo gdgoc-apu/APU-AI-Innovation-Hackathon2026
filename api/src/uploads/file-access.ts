@@ -5,6 +5,7 @@ import {
   CallerLookupError,
   callerClient,
   isOrganiser,
+  teamOf,
 } from '../supabase/caller'
 import type { UploadKind } from '../../../shared/portal/field-rules'
 
@@ -17,6 +18,8 @@ export interface FileAccess {
     kind: UploadKind
     key: string
   }): Promise<boolean>
+  /** Whether the caller leads their team, which is who may write the team's deck. */
+  leadsTeam(token: string, userId: string): Promise<boolean>
 }
 
 /** Allows the object's owner, an organiser, or a judge reading an already-submitted deck. */
@@ -38,6 +41,16 @@ export class SupabaseFileAccess implements FileAccess {
       input.kind === 'deck' &&
       (await isSubmittedDeck(client, input.key, failure))
     )
+  }
+
+  async leadsTeam(token: string, userId: string): Promise<boolean> {
+    const client = callerClient(this.config, token)
+    const team = await teamOf(
+      client,
+      userId,
+      (message) => new CallerLookupError(message),
+    )
+    return team?.leaderId === userId
   }
 }
 

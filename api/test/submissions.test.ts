@@ -127,7 +127,7 @@ test('a team entry is read and saved through the API', async (t) => {
       async () => {
         const rejected = await save({
           team_name: 'Quiet Builders',
-          video_url: 'https://vimeo.com/12345',
+          demo_url: 'https://vimeo.com/12345',
           version: 2,
         })
         assert.equal(rejected.status, 422)
@@ -138,12 +138,12 @@ test('a team entry is read and saved through the API', async (t) => {
 
         const accepted = await save({
           team_name: 'Quiet Builders',
-          video_url: 'https://youtu.be/dQw4w9WgXcQ',
+          demo_url: 'https://youtu.be/dQw4w9WgXcQ',
           version: 2,
         })
         assert.equal(accepted.status, 200)
         assert.equal(
-          accepted.body.submission.video_url,
+          accepted.body.submission.demo_url,
           'https://youtu.be/dQw4w9WgXcQ',
         )
       },
@@ -200,16 +200,48 @@ test('a team entry is read and saved through the API', async (t) => {
     })
 
     await t.test(
-      'a caller who owns no entry cannot attach a deck',
+      'a leader who saved no draft yet attaches a deck, and the draft follows',
       async () => {
+        assert.equal(submissions.entries.get(OTHER_USER_ID), undefined)
         const response = await request(server)
           .post('/v1/submissions/deck')
           .set({ Authorization: `Bearer ${sessionToken(OTHER_USER_ID)}` })
           .send({ key: `${OTHER_USER_ID}/deck.pdf` })
-        assert.equal(response.status, 403)
-        assert.equal(response.body.code, 'not_leader')
+        assert.equal(response.status, 200)
+        assert.equal(
+          response.body.submission.deck_path,
+          `${OTHER_USER_ID}/deck.pdf`,
+        )
+        assert.equal(response.body.submission.status, 'draft')
+        assert.equal(response.body.submission.version, 1)
+        const created = submissions.entries.get(OTHER_USER_ID)
+        assert.equal(created?.owner_id, OTHER_USER_ID)
+        assert.equal(created?.project_title, '')
       },
     )
+
+    await t.test('a member cannot attach a deck', async () => {
+      submissions.leader = false
+      try {
+        const response = await request(server)
+          .post('/v1/submissions/deck')
+          .set({ Authorization: `Bearer ${sessionToken(OTHER_USER_ID)}` })
+          .send({ key: `${OTHER_USER_ID}/second.pdf` })
+        assert.equal(response.status, 403)
+        assert.equal(response.body.code, 'not_leader')
+        assert.equal(
+          response.body.message,
+          'Only the team leader can attach the pitch deck.',
+        )
+        assert.equal(
+          submissions.entries.get(OTHER_USER_ID)?.deck_path,
+          `${OTHER_USER_ID}/deck.pdf`,
+          'a refused member leaves the recorded deck alone',
+        )
+      } finally {
+        submissions.leader = true
+      }
+    })
   } finally {
     await app.close()
   }

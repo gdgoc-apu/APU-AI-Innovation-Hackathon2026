@@ -45,3 +45,26 @@ async function hasListing(
   if (result.error !== null) throw failure(result.error.message)
   return result.data !== null
 }
+
+/** The caller's own team and the member who leads it, or null when they are on no team. */
+export async function teamOf(
+  client: SupabaseClient,
+  userId: string,
+  failure: (message: string) => Error,
+): Promise<{ teamId: string; leaderId: string } | null> {
+  const membership = await client
+    .from('portal_team_members')
+    .select('team_id')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (membership.error !== null) throw failure(membership.error.message)
+  if (membership.data === null) return null
+  const team = await client
+    .from('portal_teams')
+    .select('leader_id')
+    .eq('id', membership.data.team_id)
+    .maybeSingle()
+  if (team.error !== null) throw failure(team.error.message)
+  if (team.data === null) return null
+  return { teamId: membership.data.team_id, leaderId: team.data.leader_id }
+}
