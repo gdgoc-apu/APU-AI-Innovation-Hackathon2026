@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { PortalClient } from '../client'
 import type { PortalTeam, TeamMember } from '../types'
 import { portalError } from '../api'
+import { currentInvite, inviteLink } from '../teams'
 import { inputStyle, Notice, PortalButton } from './PortalUI'
 import { teamSize } from '../../hackathon/content'
 
@@ -26,6 +27,22 @@ export function TeamRoster({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
+  // Show a link the leader already has, so copying it never rotates it.
+  useEffect(() => {
+    if (!leader || locked) return
+    let active = true
+    void currentInvite(client)
+      .then((token) => {
+        if (active && token) setInvite(inviteLink(token))
+      })
+      .catch(() => {
+        /* No invite yet, or not a leader: the create button covers this. */
+      })
+    return () => {
+      active = false
+    }
+  }, [client, leader, locked])
+
   async function rotateInvite() {
     setPending(true)
     setError('')
@@ -33,7 +50,7 @@ export function TeamRoster({
     try {
       const { data, error } = await client.rpc('portal_rotate_invite')
       if (error) throw error
-      setInvite(`${window.location.origin}/portal/#invite=${data}`)
+      setInvite(inviteLink(data as string))
       setNotice(
         'Invite ready. It expires in 7 days; older links no longer work. Share it only with your teammates.',
       )
@@ -113,7 +130,7 @@ export function TeamRoster({
             className="flex items-center justify-between gap-4 py-4"
           >
             <span className="min-w-0 break-words font-medium">
-              {member.display_name}
+              {member.ic_name ?? 'Team member'}
               {member.user_id === userId && (
                 <span className="ml-2 text-sm font-normal text-ink/70">
                   (you)

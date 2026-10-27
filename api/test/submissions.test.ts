@@ -1,7 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
-import { buildApp, MemorySubmissionStore, sessionToken } from './harness'
+import {
+  buildApp,
+  MemoryFinaliseQueue,
+  MemorySubmissionStore,
+  OTHER_USER_ID,
+  sessionToken,
+  USER_ID,
+} from './harness'
 
 test('a team entry is read and saved through the API', async (t) => {
   const submissions = new MemorySubmissionStore()
@@ -115,6 +122,48 @@ test('a team entry is read and saved through the API', async (t) => {
       )
     })
 
+    await t.test(
+      'a demo video must be a YouTube or Google Drive link',
+      async () => {
+        const rejected = await save({
+          team_name: 'Quiet Builders',
+          video_url: 'https://vimeo.com/12345',
+          version: 2,
+        })
+        assert.equal(rejected.status, 422)
+        assert.equal(
+          rejected.body.message,
+          'Demo video link must be a YouTube or Google Drive link.',
+        )
+
+        const accepted = await save({
+          team_name: 'Quiet Builders',
+          video_url: 'https://youtu.be/dQw4w9WgXcQ',
+          version: 2,
+        })
+        assert.equal(accepted.status, 200)
+        assert.equal(
+          accepted.body.submission.video_url,
+          'https://youtu.be/dQw4w9WgXcQ',
+        )
+      },
+    )
+
+    await t.test(
+      'a locked entry is a conflict, not a closed window',
+      async () => {
+        submissions.entries.get(USER_ID)!.status = 'submitted'
+        const response = await save({ team_name: 'Quiet Builders', version: 3 })
+        assert.equal(response.status, 409)
+        assert.equal(response.body.code, 'locked')
+        assert.equal(
+          response.body.message,
+          'This entry is already submitted, so it can no longer be changed.',
+        )
+        submissions.entries.get(USER_ID)!.status = 'draft'
+      },
+    )
+
     await t.test('a closed window refuses the save', async () => {
       submissions.closed = true
       const response = await save({ team_name: 'Too Late', version: 2 })
@@ -122,6 +171,141 @@ test('a team entry is read and saved through the API', async (t) => {
       assert.equal(response.body.code, 'closed')
       submissions.closed = false
     })
+    await t.test('a deck key from another prefix is refused', async () => {
+      const response = await request(server)
+        .post('/v1/submissions/deck')
+        .set(auth)
+        .send({ key: `${OTHER_USER_ID}/deck.pdf` })
+      assert.equal(response.status, 422)
+      assert.equal(response.body.code, 'invalid_deck')
+    })
+
+    await t.test('a key that is not a PDF is refused', async () => {
+      const response = await request(server)
+        .post('/v1/submissions/deck')
+        .set(auth)
+        .send({ key: `${USER_ID}/deck.txt` })
+      assert.equal(response.status, 422)
+      assert.equal(response.body.code, 'invalid_deck')
+    })
+
+    await t.test('the leader attaches a signed deck key', async () => {
+      const response = await request(server)
+        .post('/v1/submissions/deck')
+        .set(auth)
+        .send({ key: `${USER_ID}/deck.pdf` })
+      assert.equal(response.status, 200)
+      assert.equal(response.body.submission.deck_path, `${USER_ID}/deck.pdf`)
+      assert.equal(response.body.submission.status, 'draft')
+    })
+
+    await t.test(
+      'a caller who owns no entry cannot attach a deck',
+      async () => {
+        const response = await request(server)
+          .post('/v1/submissions/deck')
+          .set({ Authorization: `Bearer ${sessionToken(OTHER_USER_ID)}` })
+          .send({ key: `${OTHER_USER_ID}/deck.pdf` })
+        assert.equal(response.status, 403)
+        assert.equal(response.body.code, 'not_leader')
+      },
+    )
+  } finally {
+    await app.close()
+  }
+})
+
+test('finalising answers the cheap questions before it queues anything', async (t) => {
+  const submissions = new MemorySubmissionStore()
+  const queue = new MemoryFinaliseQueue()
+  const app = await buildApp(undefined, undefined, submissions, queue)
+  const server = app.getHttpServer()
+  const auth = { Authorization: `Bearer ${sessionToken()}` }
+  const otherAuth = {
+    Authorization: `Bearer ${sessionToken(OTHER_USER_ID)}`,
+  }
+  const finalise = () =>
+    request(server).post('/v1/submissions/finalise').set(auth)
+
+  try {
+    await t.test('a caller must be signed in', async () => {
+      const response = await request(server).post('/v1/submissions/finalise')
+      assert.equal(response.status, 401)
+    })
+
+    await t.test('a member cannot submit the leader entry', async () => {
+      submissions.leader = false
+      const response = await finalise()
+      assert.equal(response.status, 403)
+      assert.equal(response.body.code, 'not_leader')
+      submissions.leader = true
+    })
+
+    await t.test('an entry without a deck is refused', async () => {
+      await request(server)
+        .put('/v1/submissions')
+        .set(auth)
+        .send({ team_name: 'Quiet Builders' })
+      const response = await finalise()
+      assert.equal(response.status, 422)
+      assert.equal(response.body.code, 'deck_missing')
+      assert.equal(queue.jobs.size, 0)
+    })
+
+    await t.test('a team of one is told how many more it needs', async () => {
+      submissions.entries.get(USER_ID)!.deck_path = `${USER_ID}/deck.pdf`
+      submissions.memberCount = 1
+      const response = await finalise()
+      assert.equal(response.status, 422)
+      assert.equal(response.body.code, 'team_too_small')
+      assert.match(response.body.message, /Invite 1 more/)
+      assert.equal(queue.jobs.size, 0)
+    })
+
+    await t.test('a ready entry is accepted and queued', async () => {
+      submissions.memberCount = 2
+      const response = await finalise()
+      assert.equal(response.status, 202)
+      assert.equal(response.body.status, 'queued')
+      assert.equal(typeof response.body.jobId, 'string')
+      assert.equal(queue.jobs.size, 1)
+      assert.equal(queue.jobs.get(response.body.jobId)?.userId, USER_ID)
+    })
+
+    await t.test('an already submitted entry is a conflict', async () => {
+      await submissions.markSubmitted('', USER_ID, 1)
+      const response = await finalise()
+      assert.equal(response.status, 409)
+      assert.equal(response.body.code, 'already_submitted')
+    })
+
+    await t.test(
+      'only the caller who queued it can watch progress',
+      async () => {
+        queue.emitted = [
+          { status: 'active', progress: null, error: null },
+          { status: 'completed', progress: null, error: null },
+        ]
+        const forbidden = await request(server)
+          .get('/v1/jobs/job-1/events')
+          .set(otherAuth)
+        assert.equal(forbidden.status, 403)
+        assert.equal(forbidden.body.code, 'not_owner')
+
+        const missing = await request(server)
+          .get('/v1/jobs/job-9/events')
+          .set(auth)
+        assert.equal(missing.status, 404)
+        assert.equal(missing.body.code, 'job_not_found')
+
+        const streamed = await request(server)
+          .get('/v1/jobs/job-1/events')
+          .set(auth)
+        assert.equal(streamed.status, 200)
+        assert.match(streamed.text, /"status":"active"/)
+        assert.match(streamed.text, /"status":"completed"/)
+      },
+    )
   } finally {
     await app.close()
   }

@@ -1,12 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { createClient } from '@supabase/supabase-js'
 import { API_CONFIG, type ApiConfig } from '../config'
+import { callerClient } from '../supabase/caller'
 import type { SubmissionDraftFields } from '../../../shared/portal/field-rules'
 import type { Submission } from './submission'
 
 export const SUBMISSION_STORE = Symbol('SUBMISSION_STORE')
 
-export type SubmissionStoreFailure = 'closed' | 'conflict' | 'unavailable'
+export type SubmissionStoreFailure =
+  'closed' | 'locked' | 'conflict' | 'unavailable'
 
 export class SubmissionStoreError extends Error {
   constructor(
@@ -15,6 +16,14 @@ export class SubmissionStoreError extends Error {
   ) {
     super(message)
   }
+}
+
+export type FinaliseContext = {
+  isLeader: boolean
+  memberCount: number
+  hasDeck: boolean
+  status: 'draft' | 'submitted' | null
+  version: number | null
 }
 
 export interface SubmissionStore {
@@ -26,6 +35,20 @@ export interface SubmissionStore {
     draft: SubmissionDraftFields,
     version: number | null,
   ): Promise<Submission>
+  /** Records a key the API itself signed; null when the caller owns no entry. */
+  attachDeck(
+    token: string,
+    userId: string,
+    key: string,
+  ): Promise<Submission | null>
+  /** What the cheap gates need before anything is queued. */
+  finaliseContext(token: string, userId: string): Promise<FinaliseContext>
+  /** Performs the atomic lock; the database triggers refuse an incomplete or already-locked entry. */
+  markSubmitted(
+    token: string,
+    userId: string,
+    version: number | null,
+  ): Promise<void>
 }
 
 /** Every call carries the participant's own token, so row-level security stays the boundary. */
@@ -97,15 +120,107 @@ export class SupabaseSubmissionStore implements SubmissionStore {
     return updated.data as Submission
   }
 
+  async attachDeck(
+    token: string,
+    userId: string,
+    key: string,
+  ): Promise<Submission | null> {
+    const client = this.client(token)
+    const updated = await client
+      .from('submissions')
+      .update({ deck_path: key })
+      .eq('owner_id', userId)
+      .select('*')
+      .maybeSingle()
+    if (updated.error !== null) throw failure(updated.error.code)
+    return (updated.data as Submission | null) ?? null
+  }
+
+  async finaliseContext(
+    token: string,
+    userId: string,
+  ): Promise<FinaliseContext> {
+    const client = this.client(token)
+    const membership = await client
+      .from('portal_team_members')
+      .select('team_id')
+      .eq('user_id', userId)
+      .maybeSingle()
+    if (membership.error !== null)
+      throw new SubmissionStoreError('unavailable', membership.error.message)
+    if (membership.data === null)
+      return {
+        isLeader: false,
+        memberCount: 0,
+        hasDeck: false,
+        status: null,
+        version: null,
+      }
+
+    const team = await client
+      .from('portal_teams')
+      .select('leader_id')
+      .eq('id', membership.data.team_id)
+      .maybeSingle()
+    if (team.error !== null)
+      throw new SubmissionStoreError('unavailable', team.error.message)
+
+    const roster = await client
+      .from('portal_team_members')
+      .select('user_id', { count: 'exact', head: true })
+      .eq('team_id', membership.data.team_id)
+    if (roster.error !== null)
+      throw new SubmissionStoreError('unavailable', roster.error.message)
+
+    const entry = await client
+      .from('submissions')
+      .select('deck_path, status, version')
+      .eq('owner_id', userId)
+      .maybeSingle()
+    if (entry.error !== null)
+      throw new SubmissionStoreError('unavailable', entry.error.message)
+
+    return {
+      isLeader: team.data?.leader_id === userId,
+      memberCount: roster.count ?? 0,
+      hasDeck: !!entry.data?.deck_path,
+      status: entry.data?.status ?? null,
+      version: entry.data?.version ?? null,
+    }
+  }
+
+  async markSubmitted(
+    token: string,
+    userId: string,
+    version: number | null,
+  ): Promise<void> {
+    const client = this.client(token)
+    const updated = await client
+      .from('submissions')
+      .update({ status: 'submitted' })
+      .eq('owner_id', userId)
+      .eq('version', version ?? -1)
+      .select('id')
+      .maybeSingle()
+    if (updated.error !== null) throw failure(updated.error.code)
+    if (updated.data === null)
+      throw new SubmissionStoreError(
+        'conflict',
+        'This entry changed before it could be locked. Reload and try again.',
+      )
+  }
+
   private client(token: string) {
-    return createClient(this.config.supabaseUrl, this.config.publishableKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    })
+    return callerClient(this.config, token)
   }
 }
 
 function failure(code: string | undefined): SubmissionStoreError {
+  if (code === '55000')
+    return new SubmissionStoreError(
+      'locked',
+      'This entry is already submitted, so it can no longer be changed.',
+    )
   if (code === '42501')
     return new SubmissionStoreError(
       'closed',

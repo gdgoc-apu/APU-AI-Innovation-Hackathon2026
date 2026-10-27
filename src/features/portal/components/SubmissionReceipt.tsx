@@ -1,15 +1,14 @@
 import { useEffect, useRef } from 'react'
-import type { PortalClient } from '../client'
 import type { Submission } from '../types'
 import { formatDeadline, isHttpsUrl, trackOptions } from '../validation'
 import { DeckDownload } from './DeckDownload'
 import { StatusPill } from './PortalUI'
 
 export function SubmissionReceipt({
-  client,
+  token,
   entry,
 }: {
-  client: PortalClient
+  token: string
   entry: Submission
 }) {
   const title = useRef<HTMLHeadingElement>(null)
@@ -64,7 +63,7 @@ export function SubmissionReceipt({
       </dl>
       <div className="flex flex-wrap items-center gap-5">
         {entry.deck_path && (
-          <DeckDownload client={client} path={entry.deck_path} />
+          <DeckDownload token={token} fileKey={entry.deck_path} />
         )}
         {(
           [

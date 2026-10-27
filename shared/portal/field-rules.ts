@@ -101,8 +101,6 @@ export function pdfFileProblem(file: {
   return null
 }
 
-/** Files above this are uploaded in parts; smaller ones take a single request. */
-
 export type UploadKind = 'deck' | 'resume'
 
 export interface UploadRule {
@@ -232,6 +230,7 @@ export type SubmissionDraftFields = {
   summary: string
   repository_url: string
   demo_url: string
+  video_url: string
 }
 
 export const emptySubmissionDraft: SubmissionDraftFields = {
@@ -241,6 +240,7 @@ export const emptySubmissionDraft: SubmissionDraftFields = {
   summary: '',
   repository_url: '',
   demo_url: '',
+  video_url: '',
 }
 
 export function isHttpsUrl(value: string): boolean {
@@ -280,6 +280,11 @@ export function validateSubmissionDraft(
         `${field === 'repository_url' ? 'Repository' : 'Demo'} must be an HTTPS URL of at most 500 characters, without login credentials.`,
       )
   }
+  if (
+    draft.video_url &&
+    (draft.video_url.length > 500 || videoLinkProblem(draft.video_url) !== null)
+  )
+    errors.push(`${videoLink.label} must be a YouTube or Google Drive link.`)
   if (final) {
     if (draft.team_name.trim().length < 2)
       errors.push('Enter a team name of at least 2 characters.')
@@ -296,7 +301,7 @@ export function validateSubmissionDraft(
 export type SubmissionStatus = 'draft' | 'submitted'
 
 /** A team entry as the database row and the API both return it, so no surface needs a mapper. */
-export type SubmissionFields = SubmissionDraftFields & {
+export type SubmissionFields = Omit<SubmissionDraftFields, 'video_url'> & {
   id: string
   owner_id: string
   deck_path: string | null

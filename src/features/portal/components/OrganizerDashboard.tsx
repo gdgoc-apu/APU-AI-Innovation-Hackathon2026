@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import type { PortalClient } from '../client'
 import type { PortalSettings, Submission } from '../types'
+import { listComments, portalError } from '../api'
 import {
-  listComments,
-  listSubmissions,
-  portalError,
-  updateSettings,
-} from '../api'
+  downloadCsv,
+  listEntries,
+  readRegistrations,
+  registrationsCsv,
+  saveWindow,
+} from '../reviewApi'
 import type { SubmissionComment } from '../types'
 import {
   formatDeadline,
@@ -18,9 +20,11 @@ import { DeckDownload } from './DeckDownload'
 import { inputStyle, Notice, PortalButton, StatusPill } from './PortalUI'
 
 export function OrganizerDashboard({
+  token,
   client,
   initialSettings,
 }: {
+  token: string
   client: PortalClient
   initialSettings: PortalSettings
 }) {
@@ -69,10 +73,10 @@ export function OrganizerDashboard({
     setPending(true)
     setError('')
     setSelected(null)
-    void listSubmissions(client, page, status)
+    void listEntries(token, { status, page })
       .then((result) => {
         if (active) {
-          setEntries(result.entries)
+          setEntries(result.entries.map((entry) => entry.submission))
           setTotal(result.total)
         }
       })
@@ -85,7 +89,22 @@ export function OrganizerDashboard({
     return () => {
       active = false
     }
-  }, [client, page, status, reload])
+  }, [token, page, status, reload])
+
+  async function exportRegistrations() {
+    setError('')
+    setNotice('')
+    try {
+      const registrations = await readRegistrations(token)
+      downloadCsv(
+        'hackathon-registrations.csv',
+        registrationsCsv(registrations),
+      )
+      setNotice('Registration export downloaded.')
+    } catch (error) {
+      setError(portalError(error))
+    }
+  }
 
   async function saveSettings(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -96,12 +115,15 @@ export function OrganizerDashboard({
       const value = deadline
         ? new Date(`${deadline}:00+08:00`).toISOString()
         : null
-      const updated = await updateSettings(client, {
-        id: true,
-        submissions_open: open,
+      const updated = await saveWindow(token, {
+        submissionsOpen: open,
         deadline: value,
       })
-      setSettings(updated)
+      setSettings({
+        id: true,
+        submissions_open: updated.submissionsOpen,
+        deadline: updated.deadline,
+      })
       setNotice('Submission window updated.')
     } catch (error) {
       setError(portalError(error))
@@ -172,6 +194,13 @@ export function OrganizerDashboard({
           </label>
           <PortalButton type="submit" disabled={saving}>
             {saving ? 'Saving…' : 'Save submission window'}
+          </PortalButton>
+          <PortalButton
+            type="button"
+            variant="secondary"
+            onClick={() => void exportRegistrations()}
+          >
+            Download registrations (CSV)
           </PortalButton>
         </div>
       </form>
@@ -324,7 +353,7 @@ export function OrganizerDashboard({
             )}
           </div>
           {selected.deck_path && (
-            <DeckDownload client={client} path={selected.deck_path} />
+            <DeckDownload token={token} fileKey={selected.deck_path} />
           )}
           <p className="text-sm text-ink/70">
             Last saved: {formatDeadline(selected.updated_at)}
@@ -336,12 +365,7 @@ export function OrganizerDashboard({
             <div className="space-y-3 border-t border-ink/10 pt-5">
               <h3 className="text-lg font-semibold">Judge comments</h3>
               {comments.length === 0 ? (
-                <p className="text-sm text-ink/65">
-                  No judge comments yet.{' '}
-                  <a href="/portal/judge/" className="text-brand underline">
-                    Open judging workspace
-                  </a>
-                </p>
+                <p className="text-sm text-ink/65">No judge comments yet.</p>
               ) : (
                 <ul className="space-y-3">
                   {comments.map((comment) => (

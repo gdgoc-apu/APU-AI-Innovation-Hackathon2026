@@ -8,7 +8,7 @@
 
 **Tech Stack:** React, Vite, native CSS, Google Fonts loaded via CSS, Lucide-free inline text/icon treatment to keep dependencies minimal.
 
-**Spec:** `docs/superpowers/specs/2026-10-26-apu-ai-innovation-hackathon-design.md`
+**Spec:** `docs/superpowers/specs/2026-10-26-apu-cloud-innovation-hackathon-design.md`
 
 ## Global Constraints
 

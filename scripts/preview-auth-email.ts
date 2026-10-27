@@ -1,17 +1,10 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
+import { renderAuthEmail } from '../shared/email/auth-email.ts'
 
 const origin = 'http://127.0.0.1:4324'
 const template = new URL('../supabase/templates/sign-in.html', import.meta.url)
 const logo = new URL('../public/apple-touch-icon.png', import.meta.url)
-
-function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-}
 
 const server = createServer(async (request, response) => {
   try {
@@ -38,16 +31,11 @@ const server = createServer(async (request, response) => {
     const email = url.searchParams.has('long')
       ? 'participant.with.a.long.university.email.address@students.example.edu'
       : 'participant@example.edu'
-    const values = {
-      Email: email,
-      SiteURL: origin,
-      ConfirmationURL: `${origin}/preview-only?token=PREVIEW-NOT-A-REAL-TOKEN&redirect_to=${encodeURIComponent(`${origin}/portal/`)}`,
-    }
-    const source = await readFile(template, 'utf8')
-    const html = source.replace(
-      /{{\s*\.(Email|SiteURL|ConfirmationURL)\s*}}/g,
-      (_match, key: keyof typeof values) => escapeHtml(values[key]),
-    )
+    const html = renderAuthEmail(await readFile(template, 'utf8'), {
+      email,
+      siteUrl: origin,
+      confirmationUrl: `${origin}/preview-only?token=PREVIEW-NOT-A-REAL-TOKEN&redirect_to=${encodeURIComponent(`${origin}/portal/`)}`,
+    })
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
     response.end(html)
   } catch {

@@ -1,4 +1,5 @@
 import type { PortalClient } from './client'
+import { isProblemStatementId } from '../../../shared/portal/field-rules.ts'
 
 const inviteKey = 'apu-team-invite'
 const uuidPattern =
@@ -49,34 +50,32 @@ export function clearInvite() {
   }
 }
 
-export function participantName(value: string): string {
+/** Team names are the only free text left here; people's names live on their profile. */
+export function teamName(value: string): string {
   const name = value.trim()
   if (name.length < 2 || name.length > 80)
-    throw new Error('Use a name between 2 and 80 characters.')
+    throw new Error('Use a team name between 2 and 80 characters.')
   return name
 }
 
 export async function createTeam(
   client: PortalClient,
   name: string,
-  displayName: string,
+  trackId: string,
 ) {
+  if (!isProblemStatementId(trackId))
+    throw new Error('Choose one of the published problem statements.')
   const { error } = await client.rpc('portal_create_team', {
-    team_name: participantName(name),
-    member_name: participantName(displayName),
+    team_name: teamName(name),
+    track_id: trackId,
   })
   if (error) throw error
   clearInvite()
 }
 
-export async function joinTeam(
-  client: PortalClient,
-  invite: string,
-  displayName: string,
-) {
+export async function joinTeam(client: PortalClient, invite: string) {
   const { error } = await client.rpc('portal_join_team', {
     invite_token: parseInvite(invite),
-    member_name: participantName(displayName),
   })
   if (error) {
     if (error.code === '22023')
@@ -86,4 +85,32 @@ export async function joinTeam(
     throw error
   }
   clearInvite()
+}
+
+export type InvitePreview = { team_name: string; track_id: string }
+
+/** The leader's live invite, or null when none has been generated. Never rotates. */
+export async function currentInvite(
+  client: PortalClient,
+): Promise<string | null> {
+  const { data, error } = await client.rpc('portal_current_invite')
+  if (error) throw error
+  return typeof data === 'string' && data.length > 0 ? data : null
+}
+
+/** What a link joins, without joining. Null means invalid, expired, or replaced. */
+export async function previewInvite(
+  client: PortalClient,
+  invite: string,
+): Promise<InvitePreview | null> {
+  const { data, error } = await client.rpc('portal_invite_preview', {
+    invite_token: parseInvite(invite),
+  })
+  if (error) throw error
+  const rows = (data ?? []) as InvitePreview[]
+  return rows[0] ?? null
+}
+
+export function inviteLink(token: string): string {
+  return `${window.location.origin}/portal/#invite=${token}`
 }

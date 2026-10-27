@@ -75,7 +75,7 @@ export const participationDetails = [
   {
     title: 'Eligibility',
     description:
-      'Check the official registration form for eligibility requirements. Contact the organisers on Discord if you need clarification before registering.',
+      'Every participant signs in with their own account and adds their details before joining a team. Contact the organisers on Discord if you need clarification before registering.',
   },
   {
     title: 'Team formation',

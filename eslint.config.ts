@@ -9,6 +9,7 @@ export default defineConfig(
     ignores: [
       'dist/**',
       'api/dist/**',
+      'judge-app/**',
       'node_modules/**',
       '.astro/**',
       '.npm-cache/**',

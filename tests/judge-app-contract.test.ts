@@ -1,0 +1,154 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/**
+ * The judging workspace is a separate repository. When its source is next to this one, this test keeps
+ * its copy of the API contract honest; when it is not, those comparisons are skipped and only the
+ * checks that live entirely in this repository run.
+ */
+
+const root = join(import.meta.dirname, '..')
+const read = (path: string) => readFileSync(join(root, path), 'utf8')
+
+const contractFile = join(root, 'judge-app/src/lib/contract.ts')
+const missing = [
+  'the judging workspace is a separate repository, so there is no contract copy here to compare',
+] as const
+
+type Contract = {
+  JUDGE_ROUTES: {
+    projects: string
+    reviews: string
+    review: (id: string) => string
+    download: string
+  }
+  REVIEW_LIMITS: {
+    bodyMin: number
+    bodyMax: number
+    scoreMin: number
+    scoreMax: number
+    scoreDecimals: number
+  }
+}
+
+async function contract(): Promise<Contract> {
+  return import(`file://${contractFile}`)
+}
+
+test('the judge app calls routes the API actually serves', async (t) => {
+  if (!existsSync(contractFile)) return t.skip(missing[0])
+  const { JUDGE_ROUTES } = await contract()
+
+  const controller = read('api/src/judge/judge.controller.ts')
+  const prefix = /@Controller\('([^']+)'\)/.exec(controller)
+  assert.ok(
+    prefix,
+    'judge.controller.ts no longer declares a controller prefix',
+  )
+  const base = `/v1/${prefix[1]}`
+
+  for (const [method, path] of [
+    ['Get', 'projects'],
+    ['Get', 'reviews'],
+    ['Put', 'reviews/:submissionId'],
+  ] as const)
+    assert.ok(
+      controller.includes(`@${method}('${path}')`),
+      `judge.controller.ts no longer declares @${method}('${path}')`,
+    )
+
+  assert.equal(
+    JUDGE_ROUTES.projects,
+    `${base}/projects`,
+    `the judge app asks for ${JUDGE_ROUTES.projects} but the API serves ${base}/projects`,
+  )
+  assert.equal(
+    JUDGE_ROUTES.reviews,
+    `${base}/reviews`,
+    `the judge app asks for ${JUDGE_ROUTES.reviews} but the API serves ${base}/reviews`,
+  )
+  assert.equal(
+    JUDGE_ROUTES.review('entry-1'),
+    `${base}/reviews/entry-1`,
+    'the judge app builds a different review path than the API serves',
+  )
+})
+
+test('the judge app downloads through the route the API exposes', async (t) => {
+  if (!existsSync(contractFile)) return t.skip(missing[0])
+  const { JUDGE_ROUTES } = await contract()
+
+  const uploads = read('api/src/uploads/uploads.controller.ts')
+  assert.ok(
+    /@Post\('download'\)/.test(uploads),
+    'uploads.controller.ts no longer exposes POST download',
+  )
+  assert.equal(
+    JUDGE_ROUTES.download,
+    '/v1/uploads/download',
+    `the judge app downloads from ${JUDGE_ROUTES.download}, but the API serves /v1/uploads/download`,
+  )
+})
+
+test('the judge app enforces the bounds the API enforces', async (t) => {
+  if (!existsSync(contractFile)) return t.skip(missing[0])
+  const { REVIEW_LIMITS } = await contract()
+
+  const api = read('api/src/judge/judge.ts')
+  const body = /body: \{ min: (\d+), max: (\d+) \}/.exec(api)
+  const score = /score: \{ min: (\d+), max: (\d+), decimals: (\d+) \}/.exec(api)
+  assert.ok(
+    body && score,
+    'api/src/judge/judge.ts no longer declares review bounds',
+  )
+
+  assert.deepEqual(
+    [String(REVIEW_LIMITS.bodyMin), String(REVIEW_LIMITS.bodyMax)],
+    [body[1], body[2]],
+    `judge-app body limits are ${REVIEW_LIMITS.bodyMin}-${REVIEW_LIMITS.bodyMax} but the API answers ${body[1]}-${body[2]}`,
+  )
+  assert.deepEqual(
+    [String(REVIEW_LIMITS.scoreMin), String(REVIEW_LIMITS.scoreMax)],
+    [score[1], score[2]],
+    `judge-app score limits are ${REVIEW_LIMITS.scoreMin}-${REVIEW_LIMITS.scoreMax} but the API answers ${score[1]}-${score[2]}`,
+  )
+  assert.deepEqual(
+    [String(REVIEW_LIMITS.scoreDecimals)],
+    [score[3]],
+    `judge-app keeps ${REVIEW_LIMITS.scoreDecimals} decimals but the API keeps ${score[3]}`,
+  )
+})
+
+test('every field the judge app reads is still a submission column', async (t) => {
+  if (!existsSync(contractFile)) return t.skip(missing[0])
+
+  const block = /export type SubmittedProject = \{([\s\S]*?)\n\}/.exec(
+    readFileSync(contractFile, 'utf8'),
+  )
+  assert.ok(block, 'contract.ts no longer declares SubmittedProject')
+  const fields = [...block[1].matchAll(/^\s{2}([a-z_]+):/gm)].map((m) => m[1])
+  assert.ok(fields.length > 0, 'SubmittedProject has no readable fields')
+
+  const shared = read('shared/portal/field-rules.ts')
+  const absent = fields.filter((field) => !shared.includes(field))
+  assert.deepEqual(
+    absent,
+    [],
+    `the judge app reads ${absent.join(', ')} but shared/portal/field-rules.ts no longer defines those columns`,
+  )
+})
+
+test('this repository keeps no second judging UI', () => {
+  for (const retired of [
+    'src/pages/portal/judge.astro',
+    'src/features/portal/components/JudgeDashboard.tsx',
+    'src/features/portal/judgeApi.ts',
+  ])
+    assert.equal(
+      existsSync(join(root, retired)),
+      false,
+      `${retired} is back; the judging workspace lives in its own repository and must not be duplicated here`,
+    )
+})

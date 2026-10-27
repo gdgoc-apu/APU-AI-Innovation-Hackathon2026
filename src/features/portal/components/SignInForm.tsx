@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import type { PortalClient } from '../client'
 import { captureInvite } from '../teams'
-import { event } from '../../hackathon/content'
 import { PortalHelp } from './PortalHelp'
 import { inputStyle, Notice, PortalButton } from './PortalUI'
 
@@ -208,38 +207,11 @@ export function SignInForm({
                 </li>
               </ol>
             )}
-            {!organiser && (
-              <p className="mt-3 rounded-xl border border-ink/10 bg-canvas px-4 py-3 text-sm leading-relaxed text-ink/70">
-                Not registered for the hackathon yet?{' '}
-                <a
-                  href={
-                    event.registration.status === 'open'
-                      ? event.registration.url
-                      : '/#register'
-                  }
-                  target={
-                    event.registration.status === 'open' ? '_blank' : undefined
-                  }
-                  rel={
-                    event.registration.status === 'open'
-                      ? 'noopener noreferrer'
-                      : undefined
-                  }
-                  className="font-semibold text-brand underline"
-                >
-                  Register your team first
-                  {event.registration.status === 'open' && (
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  )}
-                </a>
-                . Signing in here does not register you.
-              </p>
-            )}
             {invited && (
               <div className="mt-5">
                 <Notice>
-                  Your team invite is ready. Sign in first, then confirm joining
-                  your team.
+                  Your team invite is ready. Sign in, add your details, then
+                  confirm joining your team.
                 </Notice>
               </div>
             )}
@@ -394,7 +366,14 @@ export function SignInForm({
                   ],
                 ]
               : [
-                  ['Create or join a team', 'Leaders invite members by link.'],
+                  [
+                    'Add your details',
+                    'Each participant fills in their own information and consent.',
+                  ],
+                  [
+                    'Create or join a team',
+                    'Leaders create the team, choose the problem statement, and invite members by link.',
+                  ],
                   [
                     'Prepare your entry',
                     'Save project details and upload the PDF deck.',

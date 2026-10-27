@@ -1,5 +1,6 @@
 -- Apply ONCE after portal.sql and profiles.sql. Also upgrades the original captain-only schema.
--- Transactional: existing submissions/files remain owned by their original leader.
+-- The table and policy section is one transaction; the policies and invite helpers appended after
+-- commit rely on portal_private, so each of those statements stands on its own.
 begin;
 create schema if not exists portal_private;
 revoke all on schema portal_private from public, anon;

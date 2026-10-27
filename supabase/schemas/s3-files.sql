@@ -1,6 +1,7 @@
 -- Apply ONCE, after portal.sql, profiles.sql, teams.sql, and judges.sql.
--- Files live in S3 now. This file retires the Supabase Storage buckets, policies, and the deck
--- existence check that pointed at them, and adds the optional demo video key.
+-- Files live in S3 now. This file retires the Supabase Storage policies and the deck
+-- existence check that pointed at them, and adds the optional demo video link. The empty
+-- buckets themselves are deleted through the Storage API as a deployment step; see below.
 begin;
 
 -- Uploads and downloads are signed by the API, so no policy may describe file access any more.
@@ -14,10 +15,9 @@ drop policy if exists resume_insert on storage.objects;
 drop policy if exists resume_update on storage.objects;
 drop policy if exists resume_delete on storage.objects;
 
--- Any previously stored file is re-uploaded; a key left pointing at a deleted object would look
--- like a working deck and fail only when a judge opened it.
-delete from storage.objects where bucket_id in ('pitch-decks', 'resumes');
-delete from storage.buckets where id in ('pitch-decks', 'resumes');
+-- Supabase refuses direct deletes from the storage tables, so the empty buckets are deleted
+-- through the Storage API (dashboard) as a deployment step. Their policies are gone above, so
+-- nothing can read or write them in the meantime.
 
 -- The deck now lives in S3, so submitting requires a recorded key rather than a Storage row.
 create or replace function public.portal_guard_submission() returns trigger
@@ -31,7 +31,7 @@ begin
       raise exception 'Submission ownership cannot be changed.' using errcode = '42501';
     end if;
     if old.status = 'submitted' then
-      raise exception 'Final submissions are locked.' using errcode = '42501';
+      raise exception 'Final submissions are locked.' using errcode = '55000';
     end if;
     new.version := old.version + 1;
     new.created_at := old.created_at;

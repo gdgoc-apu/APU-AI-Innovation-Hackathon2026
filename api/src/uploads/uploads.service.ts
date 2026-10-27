@@ -3,10 +3,13 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { API_CONFIG, type ApiConfig } from '../config'
+import { asObject } from '../http/body'
+import { CallerLookupError } from '../supabase/caller'
 import {
   isUploadKind,
   resolveUploadExtension,
@@ -53,8 +56,8 @@ export class UploadsService {
     const extension = resolveUploadExtension(kind, fileName) ?? ''
     const key = `${userId}/${randomUUID()}${extension}`
     const url = await this.storage.signUpload({
-      bucket: this.bucketFor(kind),
-      key,
+      bucket: this.config.aws.bucket,
+      key: this.objectKey(kind, key),
       contentType: uploadRules[kind].mimeTypes[0] ?? 'application/octet-stream',
     })
     return { key, url }
@@ -73,15 +76,15 @@ export class UploadsService {
         code: 'not_found',
         message: 'That file is not available.',
       })
-    if (!(await this.access.mayRead({ token, userId, kind, key })))
+    if (!(await this.mayRead({ token, userId, kind, key })))
       throw new ForbiddenException({
         code: 'forbidden',
         message: 'You do not have access to that file.',
       })
     return {
       url: await this.storage.signDownload({
-        bucket: this.bucketFor(kind),
-        key,
+        bucket: this.config.aws.bucket,
+        key: this.objectKey(kind, key),
         expiresIn: downloadSeconds,
         fileName: kind === 'deck' ? 'pitch-deck.pdf' : 'resume.pdf',
       }),
@@ -102,20 +105,33 @@ export class UploadsService {
         code: 'forbidden',
         message: 'You can only remove your own files.',
       })
-    await this.storage.deleteObject(this.bucketFor(kind), key)
+    await this.storage.deleteObject(
+      this.config.aws.bucket,
+      this.objectKey(kind, key),
+    )
   }
 
-  private bucketFor(kind: UploadKind): string {
-    return kind === 'deck'
-      ? this.config.aws.buckets.deck
-      : this.config.aws.buckets.resume
+  /** Callers and the database hold the key alone; the storage prefix is added at this boundary. */
+  private objectKey(kind: UploadKind, key: string): string {
+    return `${this.config.aws.prefixes[kind]}/${key}`
   }
-}
 
-function asObject(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {}
+  private async mayRead(input: {
+    token: string
+    userId: string
+    kind: UploadKind
+    key: string
+  }): Promise<boolean> {
+    try {
+      return await this.access.mayRead(input)
+    } catch (error) {
+      if (!(error instanceof CallerLookupError)) throw error
+      throw new ServiceUnavailableException({
+        code: 'unavailable',
+        message: 'Access to that file could not be checked. Try again.',
+      })
+    }
+  }
 }
 
 function refusal(kind: string, problem: UploadProblem): Error {

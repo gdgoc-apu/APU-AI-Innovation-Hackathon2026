@@ -16,6 +16,7 @@ export function toDraftFields(
     summary: text(value.summary),
     repository_url: text(value.repository_url),
     demo_url: text(value.demo_url),
+    video_url: text(value.video_url),
   }
 }
 

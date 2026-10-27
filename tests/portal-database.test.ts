@@ -21,6 +21,16 @@ test('database ownership, organiser access, deadline, finalization, and storage 
       create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
       create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, unique(bucket_id, name));
       alter table storage.objects enable row level security;
+      create function storage.protect_delete() returns trigger language plpgsql as $$
+        begin
+          raise exception 'Direct deletion from storage tables is not allowed. Use the Storage API instead.'
+            using errcode = '42501';
+        end;
+      $$;
+      create trigger protect_delete before delete on storage.buckets
+        for each row execute function storage.protect_delete();
+      create trigger protect_delete before delete on storage.objects
+        for each row execute function storage.protect_delete();
       grant usage on schema public, auth, storage to authenticated, anon;
       grant select, insert, update, delete on storage.objects to authenticated;
       insert into auth.users values ('${captainA}'), ('${captainB}'), ('${organizer}');
@@ -32,7 +42,23 @@ test('database ownership, organiser access, deadline, finalization, and storage 
       ),
     )
     await db.exec(
-      `insert into public.portal_organizers values ('${organizer}'); update public.portal_settings set submissions_open = true, deadline = '2099-01-01T00:00:00Z';`,
+      await readFile(
+        new URL('../supabase/schemas/profiles.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    await db.exec(
+      await readFile(
+        new URL('../supabase/schemas/s3-files.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    await db.query('insert into public.portal_organizers values ($1)', [
+      organizer,
+    ])
+    await db.query(
+      `update public.portal_settings set submissions_open = true, deadline = $1`,
+      ['2099-01-01T00:00:00Z'],
     )
 
     async function actAs(userId: string, anonymous = false) {
@@ -42,6 +68,38 @@ test('database ownership, organiser access, deadline, finalization, and storage 
         [userId, JSON.stringify({ is_anonymous: anonymous })],
       )
       await db.exec('set role authenticated')
+    }
+
+    async function insertProfile(
+      userId: string,
+      overrides: Partial<{
+        ic_name: string
+        university: string
+        course: string
+        study_year: number
+        whatsapp: string
+      }> = {},
+    ) {
+      const row = {
+        ic_name: 'Nur Aisyah Rahman',
+        university: 'Asia Pacific University',
+        course: 'Computer Science',
+        study_year: 2,
+        whatsapp: '+60123456789',
+        ...overrides,
+      }
+      return db.query(
+        `insert into public.portal_profiles (user_id, ic_name, university, course, study_year, whatsapp)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [
+          userId,
+          row.ic_name,
+          row.university,
+          row.course,
+          row.study_year,
+          row.whatsapp,
+        ],
+      )
     }
 
     await t.test(
@@ -121,39 +179,36 @@ test('database ownership, organiser access, deadline, finalization, and storage 
       },
     )
     await t.test(
-      'storage is private, owner-scoped, and does not allow overwriting files',
+      'file access is no longer described by the database',
+      async () => {
+        await db.exec('reset role')
+        const policies = await db.query<{ count: string }>(
+          "select count(*)::text as count from pg_policies where schemaname = 'storage' and tablename = 'objects'",
+        )
+        assert.equal(policies.rows[0]?.count, '0')
+        // The empty buckets outlive the file: Supabase blocks deleting them in SQL, so
+        // removing them is a deployment step through the Storage API.
+        await assert.rejects(
+          db.query("delete from storage.buckets where id = 'pitch-decks'"),
+          /Direct deletion from storage tables is not allowed/,
+        )
+      },
+    )
+    await t.test(
+      'a deck key must sit under the owner and end in .pdf',
       async () => {
         await actAs(captainA)
-        await db.query(
-          'insert into storage.objects (bucket_id, name) values ($1, $2)',
-          ['pitch-decks', fileA],
+        await assert.rejects(
+          db.query(
+            'update public.submissions set deck_path = $1 where owner_id = $2',
+            [`${captainB}/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.pdf`, captainA],
+          ),
         )
         await assert.rejects(
           db.query(
-            'insert into storage.objects (bucket_id, name) values ($1, $2)',
-            [
-              'pitch-decks',
-              `${captainB}/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.pdf`,
-            ],
+            'update public.submissions set deck_path = $1 where owner_id = $2',
+            [`${captainA}/not-a-deck.txt`, captainA],
           ),
-        )
-        assert.equal(
-          (
-            await db.query(
-              'update storage.objects set name = name returning id',
-            )
-          ).rows.length,
-          0,
-        )
-        await actAs(captainB)
-        assert.equal(
-          (await db.query('select * from storage.objects')).rows.length,
-          0,
-        )
-        await actAs(organizer)
-        assert.equal(
-          (await db.query('select * from storage.objects')).rows.length,
-          1,
         )
       },
     )
@@ -267,17 +322,152 @@ test('database ownership, organiser access, deadline, finalization, and storage 
         await assert.rejects(db.exec('select * from public.submissions'))
       },
     )
-    await db.exec('reset role')
-    const bucket = await db.query<{
-      public: boolean
-      file_size_limit: number
-      allowed_mime_types: string[]
-    }>(
-      'select public, file_size_limit, allowed_mime_types from storage.buckets',
+    await t.test(
+      'participants capture their own profile and consent is timestamped once',
+      async () => {
+        await actAs(captainA)
+        const first = await db.query<{ consented_at: string }>(
+          `insert into public.portal_profiles (user_id, ic_name, university, course, study_year, whatsapp)
+           values ($1, 'Nur Aisyah Rahman', 'Asia Pacific University', 'Computer Science', 2, '+60123456789')
+           returning consented_at`,
+          [captainA],
+        )
+        assert.ok(first.rows[0]?.consented_at)
+        await assert.rejects(insertProfile(captainB))
+        const updated = await db.query<{
+          consented_at: string
+          course: string
+        }>(
+          `update public.portal_profiles set course = 'Data Science', consented_at = '2000-01-01T00:00:00Z'
+           where user_id = $1 returning consented_at, course`,
+          [captainA],
+        )
+        assert.equal(updated.rows[0]?.course, 'Data Science')
+        assert.equal(
+          new Date(updated.rows[0]!.consented_at).getTime(),
+          new Date(first.rows[0]!.consented_at).getTime(),
+        )
+      },
     )
-    assert.equal(bucket.rows[0]?.public, false)
-    assert.equal(Number(bucket.rows[0]?.file_size_limit), 10485760)
-    assert.deepEqual(bucket.rows[0]?.allowed_mime_types, ['application/pdf'])
+    await t.test('the database refuses invalid profile values', async () => {
+      await actAs(captainB)
+      const invalid = [
+        { ic_name: 'A' },
+        { ic_name: 'x'.repeat(81) },
+        { university: 'A' },
+        { course: 'A' },
+        { study_year: 0 },
+        { study_year: 9 },
+        { whatsapp: '0123456789' },
+        { whatsapp: '+60' },
+      ]
+      for (const overrides of invalid)
+        await assert.rejects(
+          insertProfile(captainB, overrides),
+          `expected the database to refuse ${JSON.stringify(overrides)}`,
+        )
+      await insertProfile(captainB)
+    })
+    await t.test(
+      'only the owner and an organiser can read a profile',
+      async () => {
+        await actAs(captainA)
+        assert.equal(
+          (await db.query('select user_id from public.portal_profiles')).rows
+            .length,
+          1,
+        )
+        await actAs(captainB)
+        assert.equal(
+          (await db.query('select user_id from public.portal_profiles')).rows
+            .length,
+          1,
+        )
+        assert.equal(
+          (
+            await db.query(
+              `update public.portal_profiles set course = 'Hijacked' where user_id = $1 returning user_id`,
+              [captainA],
+            )
+          ).rows.length,
+          0,
+        )
+        await actAs(organizer)
+        assert.equal(
+          (await db.query('select user_id from public.portal_profiles')).rows
+            .length,
+          2,
+        )
+        await db.exec('reset role; set role anon')
+        await assert.rejects(db.exec('select * from public.portal_profiles'))
+      },
+    )
+    const resumeA = `${captainA}/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.pdf`
+    const resumeB = `${captainB}/ffffffff-ffff-4fff-8fff-ffffffffffff.pdf`
+
+    await t.test(
+      'a resume key is recorded and must belong to the uploader',
+      async () => {
+        await actAs(captainA)
+        const updated = await db.query<{ resume_path: string }>(
+          'update public.portal_profiles set resume_path = $1 where user_id = $2 returning resume_path',
+          [resumeA, captainA],
+        )
+        assert.equal(updated.rows[0]?.resume_path, resumeA)
+        await actAs(captainB)
+        await assert.rejects(
+          db.query(
+            'update public.portal_profiles set resume_path = $1 where user_id = $2',
+            [resumeA, captainB],
+          ),
+        )
+        await assert.rejects(
+          db.query(
+            'update public.portal_profiles set resume_path = $1 where user_id = $2',
+            ['not-a-pdf.txt', captainB],
+          ),
+        )
+        const own = await db.query<{ resume_path: string }>(
+          'update public.portal_profiles set resume_path = $1 where user_id = $2 returning resume_path',
+          [resumeB, captainB],
+        )
+        assert.equal(own.rows[0]?.resume_path, resumeB)
+      },
+    )
+    await t.test(
+      'a demo video is a link from YouTube or Google Drive',
+      async () => {
+        await db.exec('reset role')
+        const deck = `${organizer}/55555555-5555-4555-8555-555555555555.pdf`
+        const saved = await db.query<{ video_url: string }>(
+          `insert into public.submissions (owner_id, project_title, track_id, summary, repository_url, deck_path, video_url)
+           values ($1, 'Video check', 'campus', $2, 'https://github.com/example/video', $3, $4)
+           returning video_url`,
+          [organizer, 'A'.repeat(60), deck, 'https://youtu.be/dQw4w9WgXcQ'],
+        )
+        assert.equal(saved.rows[0]?.video_url, 'https://youtu.be/dQw4w9WgXcQ')
+        const drive = await db.query(
+          'update public.submissions set video_url = $1 where owner_id = $2 returning video_url',
+          ['https://drive.google.com/file/d/abc123/view', organizer],
+        )
+        assert.equal(
+          (drive.rows[0] as { video_url: string }).video_url,
+          'https://drive.google.com/file/d/abc123/view',
+        )
+        await assert.rejects(
+          db.query(
+            'update public.submissions set video_url = $1 where owner_id = $2',
+            ['https://vimeo.com/12345', organizer],
+          ),
+        )
+        await assert.rejects(
+          db.query(
+            'update public.submissions set video_url = $1 where owner_id = $2',
+            ['demo.mp4', organizer],
+          ),
+        )
+      },
+    )
   } finally {
     await db.close()
   }

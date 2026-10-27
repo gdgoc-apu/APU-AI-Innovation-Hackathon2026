@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import type { User } from '@supabase/supabase-js'
+import type { Session, User } from '@supabase/supabase-js'
 import { usePortalAuth } from './usePortalAuth'
 import { loadWorkspace, portalError } from './api'
+import { describeError } from './http'
+import { readSession, readProfile } from './profileApi'
 import type { PortalClient } from './client'
+import type { PortalProfile } from './types'
+import { OnboardingForm } from './components/OnboardingForm'
 import { SignInForm } from './components/SignInForm'
 import { SubmissionForm } from './components/SubmissionForm'
 import { OrganizerDashboard } from './components/OrganizerDashboard'
-import { JudgeDashboard } from './components/JudgeDashboard'
 import { Notice, PortalButton, StatusPill } from './components/PortalUI'
 import { TeamSetup } from './components/TeamSetup'
 import { TeamRoster } from './components/TeamRoster'
@@ -14,17 +17,17 @@ import { SubmissionReceipt } from './components/SubmissionReceipt'
 import { PortalProgress } from './components/PortalProgress'
 
 function Workspace({
+  token,
   client,
   user,
   review,
-  judge,
   onDirtyChange,
   dirty,
 }: {
+  token: string
   client: PortalClient
   user: User
   review: boolean
-  judge: boolean
   onDirtyChange: (dirty: boolean) => void
   dirty: boolean
 }) {
@@ -52,7 +55,7 @@ function Workspace({
     let active = true
     setError('')
     setData(null)
-    void loadWorkspace(client, user.id)
+    void loadWorkspace(client, user.id, token)
       .then((data) => {
         if (active) setData(data)
       })
@@ -62,7 +65,7 @@ function Workspace({
     return () => {
       active = false
     }
-  }, [client, user.id, retry])
+  }, [client, user.id, token, retry])
 
   if (error)
     return (
@@ -95,24 +98,9 @@ function Workspace({
         </a>
       </div>
     )
-  if (judge && !data.isJudge && !data.isOrganizer)
-    return (
-      <div className="space-y-4">
-        <Notice error>
-          This account does not have judge access. Ask the organisers to add
-          your account to the judging panel.
-        </Notice>
-        <a
-          href="/portal/"
-          className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline"
-        >
-          Go to my team workspace
-        </a>
-      </div>
-    )
   return (
     <div className="space-y-6">
-      {!review && !judge && (
+      {!review && (
         <PortalProgress
           stage={
             !data.team ? 1 : data.submission?.status === 'submitted' ? 3 : 2
@@ -128,19 +116,13 @@ function Workspace({
             {review ? 'Open my team entry' : 'Open organiser review'}
           </a>
         )}
-        {(data.isJudge || data.isOrganizer) && (
-          <a
-            href={judge ? '/portal/' : '/portal/judge/'}
-            className="inline-flex min-h-11 items-center text-sm text-brand underline"
-          >
-            {judge ? 'Open my team entry' : 'Open judging workspace'}
-          </a>
-        )}
       </div>
-      {judge ? (
-        <JudgeDashboard client={client} user={user} />
-      ) : review ? (
-        <OrganizerDashboard client={client} initialSettings={data.settings} />
+      {review ? (
+        <OrganizerDashboard
+          token={token}
+          client={client}
+          initialSettings={data.settings}
+        />
       ) : data.team ? (
         <>
           <div className="sticky top-20 z-20 -mx-1 space-y-4 border-b border-ink/10 bg-canvas/95 px-1 py-4 backdrop-blur-sm md:static md:z-auto md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
@@ -214,8 +196,7 @@ function Workspace({
           <div id="workspace-project" hidden={view !== 'project'}>
             {data.team.leader_id === user.id ? (
               <SubmissionForm
-                client={client}
-                userId={user.id}
+                token={token}
                 initialEntry={data.submission}
                 teamName={data.team.name}
                 settings={data.settings}
@@ -229,7 +210,7 @@ function Workspace({
                 }
               />
             ) : data.submission ? (
-              <SubmissionReceipt client={client} entry={data.submission} />
+              <SubmissionReceipt token={token} entry={data.submission} />
             ) : (
               <Notice>
                 You’ve joined successfully. Your leader hasn’t saved a project
@@ -247,11 +228,6 @@ function Workspace({
       ) : (
         <TeamSetup
           client={client}
-          defaultName={
-            typeof user.user_metadata?.full_name === 'string'
-              ? user.user_metadata.full_name
-              : ''
-          }
           onComplete={() => setRetry((value) => value + 1)}
         />
       )}
@@ -259,13 +235,102 @@ function Workspace({
   )
 }
 
-export function SubmissionPortal({
-  review = false,
-  judge = false,
+function SignedIn({
+  client,
+  session,
+  user,
+  review,
+  dirty,
+  onDirtyChange,
 }: {
-  review?: boolean
-  judge?: boolean
+  client: PortalClient
+  session: Session
+  user: User
+  review: boolean
+  dirty: boolean
+  onDirtyChange: (dirty: boolean) => void
 }) {
+  const token = session.access_token
+  const [attempt, setAttempt] = useState(0)
+  const [state, setState] = useState<
+    | { phase: 'checking' }
+    | { phase: 'failed'; message: string }
+    | {
+        phase: 'ready'
+        onboarded: boolean
+        profile: PortalProfile | null
+      }
+  >({ phase: 'checking' })
+
+  useEffect(() => {
+    let active = true
+    setState({ phase: 'checking' })
+    void readSession(token)
+      .then(async (info) => {
+        const profile = info.onboarded
+          ? (await readProfile(token)).profile
+          : null
+        if (active)
+          setState({ phase: 'ready', onboarded: info.onboarded, profile })
+      })
+      .catch((error: unknown) => {
+        if (active) setState({ phase: 'failed', message: describeError(error) })
+      })
+    return () => {
+      active = false
+    }
+  }, [token, attempt])
+
+  if (state.phase === 'checking')
+    return <Notice>Checking your registration…</Notice>
+  if (state.phase === 'failed')
+    return (
+      <div className="space-y-4">
+        <Notice error>{state.message}</Notice>
+        <PortalButton onClick={() => setAttempt((value) => value + 1)}>
+          Try again
+        </PortalButton>
+      </div>
+    )
+  if (!state.onboarded)
+    return (
+      <OnboardingForm
+        token={token}
+        email={session.user.email ?? null}
+        onSaved={() => setAttempt((value) => value + 1)}
+      />
+    )
+  return (
+    <div className="space-y-6">
+      {!review && (
+        <details className="rounded-2xl border border-ink/10 bg-canvas p-4">
+          <summary className="cursor-pointer text-sm font-semibold">
+            Your details
+          </summary>
+          <div className="mt-4">
+            <OnboardingForm
+              token={token}
+              email={session.user.email ?? null}
+              initial={state.profile}
+              mode="edit"
+              onSaved={() => setAttempt((value) => value + 1)}
+            />
+          </div>
+        </details>
+      )}
+      <Workspace
+        token={session.access_token}
+        client={client}
+        user={user}
+        review={review}
+        dirty={dirty}
+        onDirtyChange={onDirtyChange}
+      />
+    </div>
+  )
+}
+
+export function SubmissionPortal({ review = false }: { review?: boolean }) {
   const auth = usePortalAuth()
   const [signOutError, setSignOutError] = useState('')
   const [signingOut, setSigningOut] = useState(false)
@@ -306,11 +371,7 @@ export function SubmissionPortal({
       setSigningOut(false)
     }
   }
-  const returnPath = judge
-    ? '/portal/judge/'
-    : review
-      ? '/portal/review/'
-      : '/portal/'
+  const returnPath = review ? '/portal/review/' : '/portal/'
   return (
     <div className="portal-surface space-y-6">
       {auth.error && <Notice error>{auth.error}</Notice>}
@@ -333,12 +394,12 @@ export function SubmissionPortal({
             </PortalButton>
           </div>
           {signOutError && <Notice error>{signOutError}</Notice>}
-          <Workspace
+          <SignedIn
             key={session.user.id}
             client={client}
+            session={session}
             user={session.user}
             review={review}
-            judge={judge}
             onDirtyChange={setDirty}
             dirty={dirty}
           />

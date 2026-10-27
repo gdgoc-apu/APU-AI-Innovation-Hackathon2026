@@ -1,23 +1,72 @@
 import type { INestApplication } from '@nestjs/common'
+import { createHmac } from 'node:crypto'
+import { join } from 'node:path'
 import { Test } from '@nestjs/testing'
 import jwt from 'jsonwebtoken'
+import request from 'supertest'
 import { configureApp } from '../src/app'
 import { AppModule } from '../src/app.module'
-import { API_CONFIG, type ApiConfig } from '../src/config'
+import { API_CONFIG, type ApiConfig, type MailgunConfig } from '../src/config'
 import type { Profile, ProfileInput } from '../src/profiles/profile'
 import { PROFILE_STORE, type ProfileStore } from '../src/profiles/profile-store'
+import { from } from 'rxjs'
 import { toDraftFields, type Submission } from '../src/submissions/submission'
+import {
+  type FinaliseJob,
+  type FinaliseQueue,
+  type JobEvent,
+} from '../src/submissions/finalise-queue'
 import {
   SUBMISSION_STORE,
   SubmissionStoreError,
+  type FinaliseContext,
   type SubmissionStore,
 } from '../src/submissions/submission-store'
+import {
+  FINALISE_QUEUE,
+  FinaliseWorker,
+} from '../src/submissions/finalise-queue'
+import {
+  type PortalWindow,
+  type Registrations,
+  type ReviewEntry,
+} from '../src/review/review'
+import {
+  REVIEW_STORE,
+  ReviewStoreError,
+  type ReviewStore,
+} from '../src/review/review-store'
+import type { JudgeProject, JudgeReview, ReviewInput } from '../src/judge/judge'
+import {
+  JUDGE_STORE,
+  JudgeStoreError,
+  type JudgeStore,
+} from '../src/judge/judge-store'
 import type { UploadKind } from '../../shared/portal/field-rules'
 import { FILE_ACCESS, type FileAccess } from '../src/uploads/file-access'
 import { STORAGE, type StoragePort } from '../src/uploads/s3-storage'
+import {
+  EMAIL_SENDER,
+  type EmailMessage,
+  type EmailSender,
+} from '../src/email/email-sender'
+import {
+  EMAIL_QUEUE,
+  EmailWorker,
+  type EmailQueue,
+} from '../src/email/email-queue'
+import {
+  MAILGUN_CLIENT,
+  MailgunEmailSender,
+  type MailgunMessage,
+  type MailgunMessagesClient,
+} from '../src/email/mailgun-sender'
+
+import { CallerLookupError } from '../src/supabase/caller'
 
 export const USER_ID = '11111111-1111-4111-8111-111111111111'
 export const OTHER_USER_ID = '22222222-2222-4222-8222-222222222222'
+export const PARTICIPANT = 'participant@example.edu'
 export const JWT_SECRET = 'test-only-secret-long-enough-for-hs256-signing'
 
 export const testConfig: ApiConfig = {
@@ -25,19 +74,81 @@ export const testConfig: ApiConfig = {
   publishableKey: 'test-publishable-key',
   jwtSecret: JWT_SECRET,
   jwksUrl: null,
-  allowedOrigin: 'http://localhost:4321',
+  allowedOrigins: ['http://localhost:4321', 'http://localhost:5173'],
   port: 0,
   redisUrl: 'redis://127.0.0.1:6379',
   aws: {
     region: 'ap-southeast-1',
+    roleArn: null,
     accessKeyId: 'test-access-key',
     secretAccessKey: 'test-secret-key',
-    buckets: {
-      deck: 'test-decks',
-      resume: 'test-resumes',
-      video: 'test-videos',
+    bucket: 'test-bucket',
+    prefixes: {
+      deck: 'decks',
+      resume: 'resumes',
     },
   },
+  email: {
+    hookSecret: 'v1,whsec_dGVzdC1vbmx5LWhvb2stc2VjcmV0',
+    templatePath: join(process.cwd(), 'supabase/templates/sign-in.html'),
+    mailgun: null,
+  },
+}
+
+export type { MailgunMessagesClient }
+
+/** Signs a hook body the way Supabase's sender does, so the signature path is exercised for real. */
+export function signHookHeaders(
+  body: string,
+  options: { id?: string; timestamp?: number; secret?: string } = {},
+): Record<string, string> {
+  const id = options.id ?? 'msg_0001'
+  const timestamp = options.timestamp ?? Math.floor(Date.now() / 1000)
+  const key = Buffer.from(
+    (options.secret ?? testConfig.email.hookSecret).replace(/^v1,whsec_/, ''),
+    'base64',
+  )
+  const signature = createHmac('sha256', key)
+    .update(`${id}.${timestamp}.${body}`)
+    .digest('base64')
+  return {
+    'webhook-id': id,
+    'webhook-timestamp': String(timestamp),
+    'webhook-signature': `v1,${signature}`,
+  }
+}
+
+/** A sign-in payload in the shape Supabase posts to the hook. */
+export function hookBody(
+  overrides: {
+    actionType?: string
+    redirectTo?: string
+    tokenHash?: string
+  } = {},
+): string {
+  return JSON.stringify({
+    user: { id: USER_ID, email: PARTICIPANT },
+    email_data: {
+      token: '305805',
+      token_hash: overrides.tokenHash ?? 'token-hash-from-supabase',
+      redirect_to: overrides.redirectTo ?? 'http://localhost:4321/portal/',
+      email_action_type: overrides.actionType ?? 'magiclink',
+      site_url: 'http://localhost:4321',
+      token_new: '',
+      token_hash_new: '',
+    },
+  })
+}
+
+export function postHook(
+  app: INestApplication,
+  body: string,
+  headers: Record<string, string> | null,
+) {
+  const call = request(app.getHttpServer()).post('/v1/hooks/send-email')
+  if (headers)
+    for (const [name, value] of Object.entries(headers)) call.set(name, value)
+  return call.send(body)
 }
 
 export function sessionToken(
@@ -59,10 +170,18 @@ export async function buildApp(
   store: ProfileStore = memoryStore(),
   uploads: UploadDoubles = uploadDoubles(),
   submissions: MemorySubmissionStore = new MemorySubmissionStore(),
+  queue: MemoryFinaliseQueue = new MemoryFinaliseQueue(),
+  review: MemoryReviewStore = new MemoryReviewStore(),
+  judge: MemoryJudgeStore = new MemoryJudgeStore(),
+  email: EmailDoubles = emailDoubles(),
 ): Promise<INestApplication> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  const config: ApiConfig = email.mailgun
+    ? { ...testConfig, email: { ...testConfig.email, mailgun: email.mailgun } }
+    : testConfig
+
+  const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(API_CONFIG)
-    .useValue(testConfig)
+    .useValue(config)
     .overrideProvider(PROFILE_STORE)
     .useValue(store)
     .overrideProvider(STORAGE)
@@ -71,9 +190,29 @@ export async function buildApp(
     .useValue(uploads.access)
     .overrideProvider(SUBMISSION_STORE)
     .useValue(submissions)
+    .overrideProvider(FINALISE_QUEUE)
+    .useValue(queue)
+    .overrideProvider(REVIEW_STORE)
+    .useValue(review)
+    .overrideProvider(JUDGE_STORE)
+    .useValue(judge)
+    .overrideProvider(MAILGUN_CLIENT)
+    .useValue(email.provider)
+    .overrideProvider(EMAIL_QUEUE)
+    .useValue(email.queue)
+
+  // With a provider configured the real sender runs, so the fake only stands in for log-only mode.
+  if (!email.mailgun)
+    builder.overrideProvider(EMAIL_SENDER).useValue(email.sender)
+
+  const moduleRef = await builder
+    .overrideProvider(FinaliseWorker)
+    .useValue({ start() {} })
+    .overrideProvider(EmailWorker)
+    .useValue({ start() {}, deliver: async () => {} })
     .compile()
-  const app = moduleRef.createNestApplication()
-  configureApp(app, testConfig)
+  const app = moduleRef.createNestApplication({ rawBody: true })
+  configureApp(app, config)
   await app.init()
   return app
 }
@@ -119,6 +258,79 @@ export function uploadDoubles(): UploadDoubles {
   return { storage: new FakeStorage(), access: new FakeAccess() }
 }
 
+export type EmailDoubles = {
+  sender: FakeEmailSender
+  provider: FakeMailgunClient
+  queue: FakeEmailQueue
+  /** Set to exercise the provider path; null keeps delivery on the stand-in log-only sender. */
+  mailgun: MailgunConfig | null
+}
+
+export function emailDoubles(
+  options: { mailgun?: MailgunConfig } = {},
+): EmailDoubles {
+  const mailgun = options.mailgun ?? null
+  const sender = new FakeEmailSender()
+  const provider = new FakeMailgunClient()
+  return {
+    sender,
+    provider,
+    queue: new FakeEmailQueue(
+      mailgun ? new MailgunEmailSender(mailgun, provider) : sender,
+    ),
+    mailgun,
+  }
+}
+
+/** Stands in for the queue: records each delivery, then hands it to whichever sender would run. */
+export class FakeEmailQueue implements EmailQueue {
+  delivered: EmailMessage[] = []
+  /** Set to make delivery fail the way an exhausted job would. */
+  failure: Error | null = null
+
+  constructor(private readonly sink: EmailSender) {}
+
+  async deliver(message: EmailMessage): Promise<void> {
+    this.delivered.push(message)
+    if (this.failure) throw this.failure
+    await this.sink.send(message)
+  }
+}
+
+export type SentMessage = {
+  domain: string
+  message: MailgunMessage
+}
+
+/** Stands in for the official Mailgun client: records each send and answers however the test says. */
+export class FakeMailgunClient implements MailgunMessagesClient {
+  created: SentMessage[] = []
+  answer: (
+    sent: SentMessage,
+  ) => Promise<{ status: number }> | { status: number } = () => ({
+    status: 200,
+  })
+
+  messages = {
+    create: async (domain: string, message: MailgunMessage) => {
+      const sent: SentMessage = { domain, message }
+      this.created.push(sent)
+      return this.answer(sent)
+    },
+  }
+}
+
+/** Records what the hook tried to deliver; a set failure stands in for a provider that refuses. */
+export class FakeEmailSender implements EmailSender {
+  sent: EmailMessage[] = []
+  failure: string | null = null
+
+  async send(message: EmailMessage): Promise<void> {
+    if (this.failure) throw new Error(this.failure)
+    this.sent.push(message)
+  }
+}
+
 /** Stands in for S3: records what was signed and which keys were completed. */
 export class FakeStorage implements StoragePort {
   signed: { bucket: string; key: string; contentType: string }[] = []
@@ -140,10 +352,6 @@ export class FakeStorage implements StoragePort {
     this.removed.push({ bucket, key })
   }
 
-  async exists(bucket: string, key: string): Promise<boolean> {
-    return this.objects.has(`${bucket}/${key}`)
-  }
-
   async signDownload(input: {
     bucket: string
     key: string
@@ -154,9 +362,12 @@ export class FakeStorage implements StoragePort {
   }
 }
 
-/** Mirrors the real rule: your own prefix, or a caller the test marks as an organiser. */
+/** Mirrors the real rule: your own prefix, or a caller the test marks as an organiser or a submitted deck. */
 export class FakeAccess implements FileAccess {
   organisers = new Set<string>()
+  submittedDecks = new Set<string>()
+  /** Set to make the lookup itself fail, as a database outage would. */
+  failure: string | null = null
 
   async mayRead(input: {
     token: string
@@ -164,20 +375,67 @@ export class FakeAccess implements FileAccess {
     kind: UploadKind
     key: string
   }): Promise<boolean> {
-    return (
-      input.key.startsWith(`${input.userId}/`) ||
-      this.organisers.has(input.userId)
-    )
+    if (this.failure !== null) throw new CallerLookupError(this.failure)
+    if (input.key.startsWith(`${input.userId}/`)) return true
+    if (this.organisers.has(input.userId)) return true
+    return input.kind === 'deck' && this.submittedDecks.has(input.key)
   }
 }
 
 export class MemorySubmissionStore implements SubmissionStore {
   entries = new Map<string, Submission>()
   closed = false
+  memberCount = 2
+  leader = true
   private counter = 0
 
   async read(_token: string, userId: string): Promise<Submission | null> {
     return this.entries.get(userId) ?? null
+  }
+
+  async attachDeck(
+    _token: string,
+    userId: string,
+    key: string,
+  ): Promise<Submission | null> {
+    const entry = this.entries.get(userId)
+    if (!entry || entry.status === 'submitted') return null
+    const updated: Submission = { ...entry, deck_path: key }
+    this.entries.set(userId, updated)
+    return updated
+  }
+
+  async finaliseContext(
+    _token: string,
+    userId: string,
+  ): Promise<FinaliseContext> {
+    const entry = this.entries.get(userId) ?? null
+    return {
+      isLeader: this.leader,
+      memberCount: this.memberCount,
+      hasDeck: !!entry?.deck_path,
+      status: entry?.status ?? null,
+      version: entry?.version ?? null,
+    }
+  }
+
+  async markSubmitted(
+    _token: string,
+    userId: string,
+    version: number | null,
+  ): Promise<void> {
+    const entry = this.entries.get(userId)
+    if (!entry || entry.version !== version)
+      throw new SubmissionStoreError(
+        'conflict',
+        'This entry changed before it could be locked. Reload and try again.',
+      )
+    this.entries.set(userId, {
+      ...entry,
+      status: 'submitted',
+      version: entry.version + 1,
+      submitted_at: new Date().toISOString(),
+    })
   }
 
   async save(
@@ -192,6 +450,11 @@ export class MemorySubmissionStore implements SubmissionStore {
         'Submissions are closed, so this change was not saved.',
       )
     const existing = this.entries.get(userId)
+    if (existing?.status === 'submitted')
+      throw new SubmissionStoreError(
+        'locked',
+        'This entry is already submitted, so it can no longer be changed.',
+      )
     const stamp = new Date().toISOString()
     if (version === null) {
       if (existing)
@@ -228,5 +491,143 @@ export class MemorySubmissionStore implements SubmissionStore {
     }
     this.entries.set(userId, updated)
     return updated
+  }
+}
+
+export class MemoryFinaliseQueue implements FinaliseQueue {
+  jobs = new Map<string, FinaliseJob>()
+  emitted: JobEvent[] = []
+  private counter = 0
+
+  async add(job: FinaliseJob): Promise<string> {
+    this.counter += 1
+    const id = `job-${this.counter}`
+    this.jobs.set(id, job)
+    return id
+  }
+
+  async ownerOf(jobId: string): Promise<string | null> {
+    return this.jobs.get(jobId)?.userId ?? null
+  }
+
+  events() {
+    return from(this.emitted)
+  }
+}
+
+export class MemoryReviewStore implements ReviewStore {
+  organiserIds = new Set<string>([USER_ID])
+  entryRows: ReviewEntry[] = []
+  registrationsData: Registrations = { teams: [], withoutTeam: [] }
+  windowData: PortalWindow = { submissionsOpen: true, deadline: null }
+
+  private assertOrganiser(userId: string): void {
+    if (!this.organiserIds.has(userId))
+      throw new ReviewStoreError(
+        'not_organizer',
+        'Only organisers can review registrations.',
+      )
+  }
+
+  async entries(
+    _token: string,
+    userId: string,
+    filter: { status: string | null; limit: number; offset: number },
+  ) {
+    this.assertOrganiser(userId)
+    const matching = this.entryRows.filter(
+      (entry) =>
+        filter.status === null || entry.submission.status === filter.status,
+    )
+    return {
+      entries: matching.slice(filter.offset, filter.offset + filter.limit),
+      total: matching.length,
+    }
+  }
+
+  async registrations(_token: string, userId: string): Promise<Registrations> {
+    this.assertOrganiser(userId)
+    return this.registrationsData
+  }
+
+  async window(_token: string, userId: string): Promise<PortalWindow> {
+    this.assertOrganiser(userId)
+    return this.windowData
+  }
+
+  async setWindow(
+    _token: string,
+    userId: string,
+    window: PortalWindow,
+  ): Promise<PortalWindow> {
+    this.assertOrganiser(userId)
+    this.windowData = window
+    return window
+  }
+}
+
+export class MemoryJudgeStore implements JudgeStore {
+  judgeIds = new Set<string>([USER_ID])
+  organiserIds = new Set<string>()
+  projectRows: JudgeProject[] = []
+  reviewRows: JudgeReview[] = []
+  teamLeader: string | null = null
+
+  private assertJudge(userId: string): void {
+    if (!this.judgeIds.has(userId))
+      throw new JudgeStoreError(
+        'not_judge',
+        'Only judges can open the judging workspace.',
+      )
+  }
+
+  async projects(_token: string, userId: string): Promise<JudgeProject[]> {
+    this.assertJudge(userId)
+    return this.projectRows.map((project) => ({
+      ...project,
+      myReview:
+        this.reviewRows.find(
+          (review) =>
+            review.submissionId === project.submission.id &&
+            review.authorId === userId,
+        ) ?? null,
+    }))
+  }
+
+  async reviews(_token: string, userId: string): Promise<JudgeReview[]> {
+    if (this.organiserIds.has(userId)) return this.reviewRows
+    return this.reviewRows.filter((review) => review.authorId === userId)
+  }
+
+  async save(
+    _token: string,
+    userId: string,
+    submissionId: string,
+    input: ReviewInput,
+  ): Promise<JudgeReview> {
+    this.assertJudge(userId)
+    const review: JudgeReview = {
+      submissionId,
+      authorId: userId,
+      body: input.body,
+      score: input.score,
+      updatedAt: new Date().toISOString(),
+    }
+    this.reviewRows = this.reviewRows.filter(
+      (row) => !(row.submissionId === submissionId && row.authorId === userId),
+    )
+    this.reviewRows.push(review)
+    return review
+  }
+
+  async ownTeamLeader(): Promise<string | null> {
+    return this.teamLeader
+  }
+
+  async owner(_token: string, submissionId: string): Promise<string | null> {
+    return (
+      this.projectRows.find((project) => project.submission.id === submissionId)
+        ?.submission.owner_id ?? null
+    )
   }
 }

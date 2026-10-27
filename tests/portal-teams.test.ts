@@ -7,6 +7,7 @@ const leader = '11111111-1111-4111-8111-111111111111'
 const member = '22222222-2222-4222-8222-222222222222'
 const outsider = '33333333-3333-4333-8333-333333333333'
 const legacy = '44444444-4444-4444-8444-444444444444'
+const unprepared = '55555555-5555-4555-8555-555555555555'
 
 test('team membership, leader authorization, invite lifecycle, and upgrade', async (t) => {
   const db = new PGlite()
@@ -22,7 +23,7 @@ test('team membership, leader authorization, invite lifecycle, and upgrade', asy
       alter table storage.objects enable row level security;
       grant usage on schema public, auth, storage to authenticated, anon;
       grant select, insert, update, delete on storage.objects to authenticated;
-      insert into auth.users values('${leader}'),('${member}'),('${outsider}'),('${legacy}');
+      insert into auth.users values('${leader}'),('${member}'),('${outsider}'),('${legacy}'),('${unprepared}');
     `)
     await db.exec(
       await readFile(
@@ -30,11 +31,29 @@ test('team membership, leader authorization, invite lifecycle, and upgrade', asy
         'utf8',
       ),
     )
+    await db.exec(
+      await readFile(
+        new URL('../supabase/schemas/profiles.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    await db.query(
+      `insert into public.portal_profiles (user_id, ic_name, university, course, study_year, whatsapp)
+       select id, 'Test Participant', 'Asia Pacific University', 'Computer Science', 2, '+60123456789'
+       from auth.users where id <> $1`,
+      [unprepared],
+    )
     await db.exec(`update public.portal_settings set submissions_open = true, deadline = '2099-01-01';
       insert into public.submissions(owner_id,team_name) values('${legacy}','Existing team');`)
     await db.exec(
       await readFile(
         new URL('../supabase/schemas/teams.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    await db.exec(
+      await readFile(
+        new URL('../supabase/schemas/s3-files.sql', import.meta.url),
         'utf8',
       ),
     )
@@ -85,15 +104,15 @@ test('team membership, leader authorization, invite lifecycle, and upgrade', asy
       async () => {
         await asUser(leader)
         team = await scalar(
-          `select public.portal_create_team('APU Builders','Alice') as value`,
+          `select public.portal_create_team('APU Builders','human') as value`,
         )
         await assert.rejects(
-          db.exec(`select public.portal_create_team('Second team','Alice')`),
+          db.exec(`select public.portal_create_team('Second team','campus')`),
         )
         await assert.rejects(
           db.query(
-            'insert into public.portal_team_members(user_id,team_id,display_name) values($1,$2,$3)',
-            [member, team, 'Mallory'],
+            'insert into public.portal_team_members(user_id,team_id) values($1,$2)',
+            [member, team],
           ),
         )
         await db.query('insert into public.submissions(owner_id) values($1)', [
@@ -132,7 +151,7 @@ test('team membership, leader authorization, invite lifecycle, and upgrade', asy
         token = await scalar('select public.portal_rotate_invite() as value')
         await asUser(member)
         await assert.rejects(
-          db.query(`select public.portal_join_team($1,'Bob')`, [old]),
+          db.query(`select public.portal_join_team($1)`, [old]),
         )
         await db.exec('reset role')
         await db.query(
@@ -141,20 +160,71 @@ test('team membership, leader authorization, invite lifecycle, and upgrade', asy
         )
         await asUser(member)
         await assert.rejects(
-          db.query(`select public.portal_join_team($1,'Bob')`, [token]),
+          db.query(`select public.portal_join_team($1)`, [token]),
         )
         await asUser(leader)
         token = await scalar('select public.portal_rotate_invite() as value')
       },
     )
     await t.test(
+      'a leader can re-read the current invite and preview what a link joins',
+      async () => {
+        await asUser(leader)
+        assert.equal(
+          await scalar('select public.portal_current_invite() as value'),
+          token,
+        )
+        const preview = await db.query<{ team_name: string; track_id: string }>(
+          'select * from public.portal_invite_preview($1)',
+          [token],
+        )
+        assert.equal(preview.rows[0]?.team_name, 'APU Builders')
+        assert.equal(preview.rows[0]?.track_id, 'human')
+        assert.equal(
+          (await db.query('select * from public.portal_team_members')).rows
+            .length,
+          1,
+        )
+      },
+    )
+    await t.test(
+      'only the leader reads the invite, and a dead link previews nothing',
+      async () => {
+        await asUser(member)
+        await assert.rejects(db.exec('select public.portal_current_invite()'))
+        assert.equal(
+          (
+            await db.query(
+              'select * from public.portal_invite_preview(gen_random_uuid())',
+            )
+          ).rows.length,
+          0,
+        )
+        await db.exec('reset role')
+        await db.query(
+          `update portal_private.team_invites set expires_at = '2000-01-01' where token = $1`,
+          [token],
+        )
+        await asUser(member)
+        assert.equal(
+          (
+            await db.query('select * from public.portal_invite_preview($1)', [
+              token,
+            ])
+          ).rows.length,
+          0,
+        )
+        await asUser(leader)
+        token = await scalar('select public.portal_rotate_invite() as value')
+      },
+    )
+
+    await t.test(
       'members see their roster and project but cannot edit, submit, invite, or upload',
       async () => {
         await asUser(member)
         assert.equal(
-          await scalar(`select public.portal_join_team($1,'Bob') as value`, [
-            token,
-          ]),
+          await scalar(`select public.portal_join_team($1) as value`, [token]),
           team,
         )
         assert.equal(
@@ -188,34 +258,13 @@ test('team membership, leader authorization, invite lifecycle, and upgrade', asy
           ]),
         )
         await assert.rejects(db.exec('select public.portal_rotate_invite()'))
-        await assert.rejects(
-          db.query(
-            'insert into storage.objects(bucket_id,name) values($1,$2)',
-            [
-              'pitch-decks',
-              `${member}/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.pdf`,
-            ],
-          ),
-        )
         await asUser(leader)
-        await db.query(
-          'insert into storage.objects(bucket_id,name) values($1,$2)',
-          ['pitch-decks', deck],
-        )
         await db.query(
           'update public.submissions set deck_path=$1 where owner_id=$2',
           [deck, leader],
         )
         await asUser(member)
-        assert.equal(
-          (await db.query('select * from storage.objects')).rows.length,
-          1,
-        )
         await asUser(outsider)
-        assert.equal(
-          (await db.query('select * from storage.objects')).rows.length,
-          0,
-        )
         assert.equal(
           (await db.query('select * from public.submissions')).rows.length,
           0,
@@ -236,11 +285,7 @@ test('team membership, leader authorization, invite lifecycle, and upgrade', asy
           (await db.query('select * from public.submissions')).rows.length,
           0,
         )
-        assert.equal(
-          (await db.query('select * from storage.objects')).rows.length,
-          0,
-        )
-        await db.query(`select public.portal_join_team($1,'Bob')`, [token])
+        await db.query(`select public.portal_join_team($1)`, [token])
         await asUser(leader)
         await assert.rejects(db.exec('select public.portal_leave_team()'))
       },
@@ -267,27 +312,35 @@ test('team membership, leader authorization, invite lifecycle, and upgrade', asy
           ).rows[0]?.status,
           'submitted',
         )
-        assert.equal(
-          (await db.query('select * from storage.objects')).rows.length,
-          1,
-        )
         await asUser(outsider)
         await assert.rejects(
-          db.query(`select public.portal_join_team($1,'Charlie')`, [token]),
+          db.query(`select public.portal_join_team($1)`, [token]),
+        )
+      },
+    )
+    await t.test(
+      'a participant without details cannot create or join a team',
+      async () => {
+        await asUser(unprepared)
+        await assert.rejects(
+          db.exec(`select public.portal_create_team('Late team','human')`),
+        )
+        await assert.rejects(
+          db.query('select public.portal_join_team($1)', [token]),
         )
       },
     )
     await t.test('anonymous callers cannot create or join teams', async () => {
       await asUser(outsider, true)
       await assert.rejects(
-        db.exec(`select public.portal_create_team('Bad team','Anon')`),
+        db.exec(`select public.portal_create_team('Bad team','human')`),
       )
       await assert.rejects(
-        db.query(`select public.portal_join_team($1,'Anon')`, [token]),
+        db.query(`select public.portal_join_team($1)`, [token]),
       )
       await db.exec('reset role; set role anon')
       await assert.rejects(
-        db.exec(`select public.portal_create_team('Bad team','Anon')`),
+        db.exec(`select public.portal_create_team('Bad team','human')`),
       )
       await assert.rejects(db.exec('select * from public.portal_teams'))
     })

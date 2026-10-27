@@ -2,31 +2,63 @@
 
 ## Stack and capacity
 
-The public site and portal shell use Astro, TypeScript, React islands, and Tailwind. Supabase provides email authentication, PostgreSQL, and a private PDF bucket. The browser uses the publishable key; database row-level security is the authorization boundary. There is no custom application server or service-role key in this frontend.
+There are **two deployables**, and it matters which one owns which rule.
 
-For an event with 100–300 registered users, begin with a static host such as Cloudflare Pages, Netlify, or Vercel and one Supabase project. This is a sizing starting point, not a load-test guarantee. A simultaneous deadline rush, large decks, and shared campus IP addresses matter more than total registrations. Test the expected peak before announcing the portal. No Redis, Kubernetes, custom authentication server, or realtime subscriptions are needed for the current workflow.
+1. **The site** — Astro, TypeScript, React islands, Tailwind. Static output; no server adapter. It renders pages and calls the API.
+2. **The API** — a NestJS service (`api/`) compiled with `tsc` and run with Node. It validates input, signs file uploads and downloads, runs the finalisation queue, and forwards the caller's own Supabase token on every database call.
+3. **The judging workspace** — a separate React app in its own repository, with its own `package.json`, build, and deploy target. It owns no data and talks only to the API. See "Judging workspace" below.
+
+Supabase provides email authentication, PostgreSQL, and row-level security. Object bytes live in S3, not Supabase Storage: the API hands the browser a short-lived presigned URL and S3 stores the file. Redis holds the finalisation queue only; it is not a database and nothing event-critical survives without it.
+
+**The authorisation story, stated honestly.** Postgres rows are protected by row-level security, and the API deliberately holds no `service_role` key, so every row read or written is filtered by policies that actually run in production. Object bytes are the exception: the browser uploads straight to S3 with a presigned URL, so S3 trusts the signature rather than the caller's token. That means the API is the only _used_ path for files, not the only _possible_ one — anyone can still call PostgREST directly with a participant token and will be limited by RLS. Do not claim the direct path is closed; claim, correctly, that it is governed by the same policies and that the product never relies on it.
+
+For an event with 100–300 registered users, begin with a static host such as Cloudflare Pages, Netlify, or Vercel, one Supabase project, one small API instance, one S3 bucket set, and one Redis instance. This is a sizing starting point, not a load-test guarantee. A simultaneous deadline rush, large decks, and shared campus IP addresses matter more than total registrations. Test the expected peak before announcing the portal.
 
 ## Implemented workflow
 
 - `/portal/`: individual Google/email accounts, team creation and invite links, a shared roster and saved project, one leader-managed entry per team, private PDF up to 10 MB, and a locked final receipt.
 - `/portal/review/`: the same authentication, organiser-only review, status filtering, pagination, PDF downloads, and a database-controlled submission window/deadline.
-- `/portal/judge/`: authorised judge accounts can open submitted projects, download decks, and leave one private comment with an optional score (1–10) per project. Teams cannot read judge comments. Organisers can read all comments in review.
+- Judging happens in a **separate app** that lives in another repository, not on this site. Authorised judge accounts open submitted projects, download decks, and leave one private note with an optional score (1–10, kept to two decimals) per project. Teams cannot read judge notes. Organisers can read all of them in review.
 - Final entries cannot be edited or deleted by captains. Organisers can review entries but cannot modify a captain’s project through the frontend.
 - Draft saves use a version check to detect stale tabs. Completed draft saves are retained if a later upload or final-submit step fails.
 - Replacements create immutable PDF object paths; the old unlinked draft file is then removed. Final files cannot be overwritten. Failed or interrupted uploads may leave unlinked objects for an organiser to clean up after the event.
 - Everyone uses their own account. Members can read their team's roster, saved project and linked pitch deck. Only the leader can edit, upload, or submit. Eligibility verification, judging scores, and automated email receipts are not included.
 
+## Judging workspace (separate repository)
+
+The judging screens are deployed separately so a judging change can never break the participant portal, and so the judging surface can be handed to a panel on its own schedule.
+
+- Build it with `npm install && npm run build` in that repository, then publish its `dist/`. It is a plain Vite app; no server adapter.
+- It needs `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `VITE_PORTAL_API_URL`. Judges open it at its own address; the participant portal does not link to it.
+- The API's `FRONTEND_ORIGIN` is a **comma-separated allow list**. Add the judging app's origin to it, or the browser will refuse the calls.
+- Add the judging app's origin to Supabase Auth's redirect allow list, or sign-in links return to the wrong place.
+- Judge authority still comes only from `portal_judges`. Being able to load the app grants nothing.
+
+Deck downloads are authorised by the API: a judge may read a deck only when a **submitted** entry references that exact key, so the check is "is this a submitted deck" rather than "is this person a judge". Resumes are never readable by judges.
+
+The app carries a copy of the judging contract (`src/lib/contract.ts` in that repository) because it cannot import from this one. `tests/judge-app-contract.test.ts` here compares that copy against the API source when the app is checked out next to this repository, and skips those comparisons otherwise. Change the API, then change the copy until the test passes again.
+
 ## 1. Create and configure Supabase
 
 Create a project in the organisation that will own the event. Use a nearby region appropriate to your participants. Keep backups and database access under an organiser-controlled account.
+
+Apply the schema files **once each, in this order**: `portal.sql` → `profiles.sql` → `teams.sql` → `judges.sql` → `s3-files.sql` → `score-precision.sql`. A project that already has the earlier captain-only team tables runs **`teams-upgrade.sql`** in the `teams.sql` slot instead — never both. The order is not cosmetic: later files add policies and replace guards created by earlier ones, and `s3-files.sql` must come last among the storage files because it removes the Storage policies that `teams.sql` and `judges.sql` create.
 
 For a **new, empty project**, review `supabase/schemas/portal.sql` and apply it once in the project's SQL editor. This is the desired schema/bootstrap source, not an idempotent migration. Do not paste it into an existing production database that already has these tables. For subsequent schema changes, use the Supabase CLI's current declarative-schema/migration workflow, review the generated SQL, and test before applying it.
 
 The schema creates `portal_settings`, `portal_organizers`, `submissions`, and a private `pitch-decks` bucket. RLS is enabled on all new exposed tables. Supabase already manages `auth.users`, `storage.buckets`, and `storage.objects`; do not recreate them. Disable anonymous sign-ins and keep the private organiser list out of user-editable auth metadata.
 
+### Enable participant details and resumes
+
+After `portal.sql`, review and run **`supabase/schemas/profiles.sql` once**. It adds `portal_profiles` — one row per person, holding the name, university, course, year, WhatsApp number and consent timestamp — plus a private `resumes` bucket and the policies that keep a resume visible only to its owner and to organisers.
+
+Profile writes are the one place where the client writes rows directly (guarded by RLS `with_check`), because saving one's own details carries no cross-row rule. Everything with a cross-row rule — creating, joining, leaving, locking a roster — stays inside database functions.
+
 ### Enable individual team accounts
 
-After `portal.sql` is installed, review and run **`supabase/schemas/teams.sql` once**, using the SQL Editor as the project owner. This is a transactional upgrade for the original portal, and is also required on a fresh project. Do not rerun `portal.sql` to upgrade. Subsequent changes should use reviewed declarative-schema diffs/migrations.
+After `portal.sql` and `profiles.sql`, review and run **`supabase/schemas/teams.sql` once** on a fresh project, using the SQL Editor as the project owner. A project that already has the captain-only team tables — `portal_team_members` carrying a `display_name` column — runs **`supabase/schemas/teams-upgrade.sql` once** instead. Both files leave the same end state, and both are required before `judges.sql`.
+
+One file is not interchangeable with the other: `teams.sql` creates its tables outright, so running it over the older tables fails with `relation "portal_teams" already exists`, and running either file a second time fails the same way. Because membership now requires a profile, `teams-upgrade.sql` deletes membership rows whose account has no `portal_profiles` row, and any team left without members; those people re-register through the details step. Do not rerun `portal.sql` to upgrade. Subsequent changes should use reviewed declarative-schema diffs/migrations.
 
 ### Enable judging comments
 
@@ -38,12 +70,22 @@ insert into public.portal_judges (user_id) values ('JUDGE-USER-UUID');
 
 Judges sign in at `/portal/judge/`. Do not put judge status in Auth user metadata; the `portal_judges` table is the authorization source.
 
-The upgrade adds teams and membership, backfills one team for every existing submission owner, and preserves existing submission IDs, ownership, status, and file paths. Existing leaders start with the roster name “Team leader”; roster names are participant-entered display names, not verified identities. Team names are set on creation; leader transfer, renaming, removal by a leader, and team deletion are not implemented. Contact organisers to correct a locked roster or account issue. Team size/eligibility rules need confirmed event rules before enforcing limits.
+### Retire Supabase Storage
+
+Finally, review and run **`supabase/schemas/s3-files.sql` once**. It drops every Storage policy created earlier, removes the deck-existence check from the submission guard (S3 objects never appear in `storage.objects`), and adds the optional `video_url` link column.
+
+It cannot delete the buckets: Supabase refuses direct deletes from `storage.objects` and `storage.buckets` (`42501 Direct deletion from storage tables is not allowed`), so empty and delete both buckets in the dashboard under Storage. Do this as part of the switch — while the buckets still hold files, every `deck_path` and `resume_path` in the database points at a file the portal can no longer reach, so re-upload anything worth keeping first.
+
+Then run **`supabase/schemas/score-precision.sql` once**, last of all. It widens `submission_comments.score` from a whole number to two decimals, keeping the existing 1–10 check in force. Running it after `judges.sql` matters because that file creates the column.
+
+Run it only after the API is configured with its S3 buckets. Running it earlier leaves uploads with nowhere to go; running it later leaves two working file paths.
+
+The upgrade adds teams and membership, backfills one team for every existing submission owner, and preserves existing submission IDs, ownership, status, and file paths. Roster names come from each participant's own details, which the portal stores but does not verify. Team names are set on creation; leader transfer, renaming, removal by a leader, and team deletion are not implemented. Contact organisers to correct a locked roster or account issue. Team size/eligibility rules need confirmed event rules before enforcing limits.
 
 1. Every participant signs in using their own Google/email account.
-2. The leader creates a team and chooses their roster display name.
+2. The leader creates a team and chooses the problem statement it enters.
 3. The leader generates a private invite link and shares it directly. Creating a replacement invalidates the old link. Links expire after seven days, are reusable for multiple teammates, and are bearer credentials: anyone holding a valid link who has no team can join.
-4. Members sign in, enter their display name, and explicitly confirm joining. The link token uses a URL fragment, is removed from the address bar, and is stored only in browser session storage to survive OAuth navigation. It is never placed in the OAuth redirect URL. If browser storage is unavailable or a different browser is used, paste the link again after signing in.
+4. Members sign in, add their own details, and explicitly confirm joining. The link token uses a URL fragment, is removed from the address bar, and is stored only in browser session storage to survive OAuth navigation. It is never placed in the OAuth redirect URL. If browser storage is unavailable or a different browser is used, paste the link again after signing in.
 5. Everyone can see the roster, saved project and linked PDF. The interface refreshes on request; it does not claim to show unsaved edits or realtime updates.
 6. Members can leave before final submission and immediately lose database/file access. Leaders cannot leave. Team membership and invites lock on final submission. Add everyone before submitting.
 
@@ -96,9 +138,9 @@ http://127.0.0.1:4321/portal/
 http://127.0.0.1:4321/portal/review/
 ```
 
-Use your actual production domain; remove local redirects from production when no longer needed. Install the branded `supabase/templates/sign-in.html` body for both Magic Link and Confirm signup using the instructions in `supabase/templates/README.md`. Keep its secure `{{ .ConfirmationURL }}` variable. PKCE is enabled: the link must be opened in the same browser/device where it was requested. The client exchanges the callback code and removes it from the address bar.
+Use your actual production domain; remove local redirects from production when no longer needed. The branded `supabase/templates/sign-in.html` body is rendered by the API, not pasted into the dashboard: enable the Send Email Hook as described in `supabase/templates/README.md` so both Magic Link and Confirm signup send it. PKCE is enabled: the link must be opened in the same browser/device where it was requested. The client exchanges the callback code and removes it from the address bar.
 
-**Set up custom SMTP before inviting participants.** Supabase's built-in email delivery is restricted to project-team addresses and currently has a very small sending quota. Configure a sender such as Resend, Postmark, or another SMTP provider, verify the sending domain and DNS records, and test deliverability with actual participant email domains. Do not put SMTP credentials in this repository or in a `PUBLIC_` variable; they belong in Supabase Auth settings.
+**Enable the Send Email Hook before inviting participants.** Supabase's built-in email delivery is restricted to project-team addresses and currently has a very small sending quota, so the project hands authentication email to the API (`POST /v1/hooks/send-email`). Configure a Mailgun sending domain and DNS records, set `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, and `MAILGUN_FROM` on the API, and test deliverability with actual participant email domains. Enabling the hook replaces the built-in sender, so the dashboard's custom SMTP settings no longer need to be configured; disabling the Email provider still disables email sign-in entirely. Do not put provider credentials in this repository or in a `PUBLIC_` variable. The provider plan's daily sending cap replaces Supabase's built-in sender quota as the ceiling on delivered email; Auth's own rate limits on email requests still apply on top of it.
 
 Review Auth rate limits for the expected sign-in burst. A university network can put many participants behind one IP. The UI's 60-second resend delay is only feedback; Supabase's server limits remain authoritative. If enabling Supabase CAPTCHA protection, implement its verification-token UI before enabling the setting; the current portal does not supply CAPTCHA tokens.
 
@@ -138,7 +180,11 @@ The organiser can then sign in at `/portal/review/`, set the deadline in Malaysi
 
 Deploy the Git repository to a static hosting provider. Use the Node version required by `package.json`, install with `npm ci`, build with `npm run build`, and publish `dist/`. All routes are pre-rendered; only the header and portal islands need browser JavaScript. No Astro server adapter is needed for this implementation. A static page being reachable does not expose private data: Supabase auth and RLS guard every data request.
 
-Set both public Supabase environment variables, add the final domain to Auth's redirect allowlist, and rebuild after environment changes. Keep the organiser account, SMTP provider, database, DNS, and deployment under your event organisation's control.
+The API is a second deployable. Build it with `npm run build:api` and start it with `npm run start:api`, or run the Dockerfile in `api/`. It needs the server-only variables documented in `.env.example`: the same `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_PUBLISHABLE_KEY` the site uses, an optional `SUPABASE_JWT_SECRET` (leave empty to verify tokens against the project's JWKS), `AWS_REGION`, `S3_BUCKET` with `S3_PREFIX_DECKS` and `S3_PREFIX_RESUMES`, either `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` or an instance/task role, `REDIS_URL`, `PORT`, and `FRONTEND_ORIGIN` for CORS. `SEND_EMAIL_HOOK_SECRET` is required and the API refuses to start without it; `EMAIL_TEMPLATE_PATH` is optional and only needed if the template is mounted somewhere other than the image's copy. The Mailgun variables are optional as a group: set all three of `MAILGUN_API_KEY`, `MAILGUN_DOMAIN` and `MAILGUN_FROM` to send real email, or none of them to log sign-in links instead. `REDIS_URL` backs two things: the queue that locks a final entry, and the delivery of sign-in email. Redis is therefore on the sign-in path — without it the API answers the Supabase hook with an unavailable error and no link is sent — and each email job is retried once before that failure is reported. Point the site at the API with `PUBLIC_PORTAL_API_URL`.
+
+Set both public Supabase environment variables, add the final domain to Auth's redirect allowlist, and rebuild after environment changes.
+
+Two compose files coexist and mean different things: `compose.yaml` (from the deployment workflow) describes the frontend container, while the root `docker-compose.yml` starts Redis for local development. They are not alternatives to each other. Keep the organiser account, email provider, database, DNS, and deployment under your event organisation's control.
 
 ## 6. Production rehearsal
 
@@ -152,18 +198,23 @@ Test with two captain accounts and one organiser on the actual Supabase project:
 6. Closing the window or passing its deadline denies writes through direct API requests, not just disabled buttons.
 7. An ordinary account cannot grant itself organiser rights or open the review data.
 8. Organisers can paginate entries, download PDFs, and change the window.
-9. Rehearse the expected sign-in and upload burst, including a shared campus IP. Confirm error rates, quota usage, and email deliverability.
+9. Rehearse the expected sign-in and upload burst, including a shared campus IP. Confirm error rates, quota usage, and email deliverability. The Mailgun plan's daily sending cap replaces Supabase's built-in sender quota, while Auth's rate limits on email requests still apply.
+10. Submit a real entry through the Redis-backed queue and watch the status stream arrive in the browser while the API and Redis are running.
+11. Sign in to the judging app as a judge, open a submitted project, download its deck, and save a note; then confirm a draft entry's deck is refused and a resume is refused.
+12. Ask the API for a download link to a file you do not own: it must refuse. Then confirm the same object is not reachable through Supabase Storage, because those buckets no longer exist.
+13. Confirm the API refuses to start when a required server-only variable (the S3 bucket, its two prefixes, `AWS_REGION`, the Supabase URL, or `SEND_EMAIL_HOOK_SECRET`) is missing, rather than failing at the first upload or the first sign-in.
+14. Send a sign-in email to an address outside the team and open it in the requesting browser. A wrong `MAILGUN_API_KEY` must produce no email and the portal's send-failure message, not a false "check your inbox"; restore it and confirm the same request then works.
 
-A maximum of 300 decks at 10 MB each is about 3 GB before replacement files or downloads. Check the selected Supabase storage, bandwidth, database, email, and backup quotas rather than assuming a free plan covers the event. Monitor usage and leave headroom for the submission rush. Do not load-test third-party services without authority for the target project.
+A maximum of 300 decks at 10 MB each is about 3 GB before replacement files or downloads. Check the selected Supabase storage, bandwidth, database, and backup quotas plus the email provider's sending cap rather than assuming a free plan covers the event. Monitor usage and leave headroom for the submission rush. Do not load-test third-party services without authority for the target project.
 
 ## Verification included in this repository
 
-`npm run test` exercises frontend validation and runs the SQL schema against a local PostgreSQL engine (PGlite), with minimal mocks for Supabase-managed Auth and Storage tables. The SQL tests cover cross-captain isolation, organiser grants, owner immutability, final locking, server deadlines, private-file rules, and forbidden anonymous access. These tests do not replace a real Supabase Auth/Storage rehearsal; email delivery and Storage's HTTP size/MIME enforcement must still be verified in the target project.
+`npm run test` exercises the shared field rules, the rule-drift checks, and the cross-repository judging contract (`tests/judge-app-contract.test.ts`, which skips its comparisons unless the judging app sits beside this repository), and runs the SQL schema against a local PostgreSQL engine (PGlite), with minimal mocks for Supabase-managed Auth tables. `npm run test:api` builds the API and drives it over real HTTP with the file storage, queue and database behind injection ports, so no Redis, S3 or network is required. The SQL tests cover cross-captain isolation, organiser grants, owner immutability, final locking, server deadlines, private-file rules, and forbidden anonymous access. These tests do not replace a real Supabase Auth/Storage rehearsal; email delivery and Storage's HTTP size/MIME enforcement must still be verified in the target project.
 
 ## References
 
 - [Supabase passwordless sign-in](https://supabase.com/docs/guides/auth/auth-email-passwordless)
-- [Custom SMTP and default-sender restrictions](https://supabase.com/docs/guides/auth/auth-smtp)
+- [Send Email Hook](https://supabase.com/docs/guides/auth/auth-hooks/send-email-hook)
 - [Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits)
 - [PKCE browser requirements](https://supabase.com/docs/guides/auth/sessions/pkce-flow)
 - [Row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)

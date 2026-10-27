@@ -35,6 +35,17 @@ test('judges can read submitted entries and leave private comments', async (t) =
     )
     await db.exec(
       await readFile(
+        new URL('../supabase/schemas/profiles.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    await db.query(
+      `insert into public.portal_profiles (user_id, ic_name, university, course, study_year, whatsapp)
+       values ($1, 'Judge Demo Leader', 'Asia Pacific University', 'Computer Science', 2, '+60123456789')`,
+      [leader],
+    )
+    await db.exec(
+      await readFile(
         new URL('../supabase/schemas/teams.sql', import.meta.url),
         'utf8',
       ),
@@ -42,6 +53,18 @@ test('judges can read submitted entries and leave private comments', async (t) =
     await db.exec(
       await readFile(
         new URL('../supabase/schemas/judges.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    await db.exec(
+      await readFile(
+        new URL('../supabase/schemas/s3-files.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    await db.exec(
+      await readFile(
+        new URL('../supabase/schemas/score-precision.sql', import.meta.url),
         'utf8',
       ),
     )
@@ -61,16 +84,12 @@ test('judges can read submitted entries and leave private comments', async (t) =
       await asUser(leader)
       await db.query(`select public.portal_create_team($1, $2)`, [
         'Judge Demo',
-        'Leader',
+        'campus',
       ])
       await db.query(
         `insert into public.submissions(owner_id, project_title, track_id, summary, repository_url)
          values ($1, 'Demo project', 'campus', $2, 'https://github.com/example/demo')`,
         [leader, 'A'.repeat(60)],
-      )
-      await db.query(
-        `insert into storage.objects(bucket_id, name) values ('pitch-decks', $1)`,
-        [deck],
       )
       const submitted = await db.query<{ id: string }>(
         `update public.submissions set deck_path = $1, status = 'submitted' where owner_id = $2 returning id`,
@@ -142,6 +161,29 @@ test('judges can read submitted entries and leave private comments', async (t) =
         0,
       )
     })
+
+    await t.test(
+      'a score may carry two decimals but not leave the scale',
+      async () => {
+        await asUser(judge)
+        const created = await db.query<{ id: string; score: string | null }>(
+          `insert into public.submission_comments(submission_id, author_id, body, score)
+         values ($1, $2, 'Fractional score.', 7.25) returning id, score`,
+          [submissionId, judge],
+        )
+        assert.equal(created.rows[0]?.score, '7.25')
+        await assert.rejects(
+          db.query(
+            `insert into public.submission_comments(submission_id, author_id, body, score)
+           values ($1, $2, 'Too high.', 10.5)`,
+            [submissionId, judge],
+          ),
+        )
+        await db.query('delete from public.submission_comments where id = $1', [
+          created.rows[0]!.id,
+        ])
+      },
+    )
 
     await t.test('participants cannot read judge comments', async () => {
       await asUser(judge)

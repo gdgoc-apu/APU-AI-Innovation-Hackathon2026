@@ -1,34 +1,72 @@
-import { useState, type SubmitEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import type { PortalClient } from '../client'
 import { portalError } from '../api'
-import { captureInvite, createTeam, joinTeam } from '../teams'
+import {
+  captureInvite,
+  createTeam,
+  joinTeam,
+  previewInvite,
+  type InvitePreview,
+} from '../teams'
+import { trackOptions } from '../validation'
 import { inputStyle, Notice, PortalButton } from './PortalUI'
 
 export function TeamSetup({
   client,
   onComplete,
-  defaultName = '',
 }: {
   client: PortalClient
   onComplete: () => void
-  defaultName?: string
 }) {
   const [invite, setInvite] = useState(captureInvite)
   const [mode, setMode] = useState<'create' | 'join'>(() =>
     invite ? 'join' : 'create',
   )
-  const [name, setName] = useState(defaultName)
+  const [track, setTrack] = useState('')
   const [teamName, setTeamName] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [preview, setPreview] = useState<InvitePreview | null>(null)
+  const [previewError, setPreviewError] = useState('')
+
+  // Show what the link joins before anything is joined.
+  useEffect(() => {
+    if (mode !== 'join' || !invite.trim()) {
+      setPreview(null)
+      setPreviewError('')
+      return
+    }
+    let active = true
+    const timer = window.setTimeout(() => {
+      void previewInvite(client, invite)
+        .then((found) => {
+          if (!active) return
+          setPreview(found)
+          setPreviewError(
+            found
+              ? ''
+              : 'This invite is invalid, expired, or was replaced. Ask your leader for a new link.',
+          )
+        })
+        .catch((problem: unknown) => {
+          if (!active) return
+          setPreview(null)
+          setPreviewError(portalError(problem))
+        })
+    }, 300)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [client, invite, mode])
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setPending(true)
     setError('')
     try {
-      if (mode === 'create') await createTeam(client, teamName, name)
-      else await joinTeam(client, invite, name)
+      if (mode === 'create') await createTeam(client, teamName, track)
+      else await joinTeam(client, invite)
       onComplete()
     } catch (error) {
       setError(portalError(error))
@@ -89,42 +127,56 @@ export function TeamSetup({
         first, then invite your teammates.
       </p>
       <form onSubmit={submit} className="mt-6 space-y-5" aria-busy={pending}>
-        <label htmlFor="member-name" className="block text-sm font-medium">
-          Your name
-          <input
-            id="member-name"
-            autoComplete="name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            required
-            minLength={2}
-            maxLength={80}
-            disabled={pending}
-            className={inputStyle}
-          />
-        </label>
         {mode === 'create' ? (
-          <div className="text-sm font-medium">
-            <label htmlFor="new-team-name">Team name</label>
-            <input
-              id="new-team-name"
-              aria-describedby="new-team-help"
-              value={teamName}
-              onChange={(event) => setTeamName(event.target.value)}
-              required
-              minLength={2}
-              maxLength={80}
-              disabled={pending}
-              className={inputStyle}
-            />
-            <span
-              id="new-team-help"
-              className="mt-2 block font-normal text-ink/70"
-            >
-              You will be the team leader. Only you can edit, upload, and submit
-              the project. Check the name with your team before creating it.
-            </span>
-          </div>
+          <>
+            <div className="text-sm font-medium">
+              <label htmlFor="new-team-name">Team name</label>
+              <input
+                id="new-team-name"
+                aria-describedby="new-team-help"
+                value={teamName}
+                onChange={(event) => setTeamName(event.target.value)}
+                required
+                minLength={2}
+                maxLength={80}
+                disabled={pending}
+                className={inputStyle}
+              />
+              <span
+                id="new-team-help"
+                className="mt-2 block font-normal text-ink/70"
+              >
+                You will be the team leader. Only you can edit, upload, and
+                submit the project. Check the name with your team before
+                creating it.
+              </span>
+            </div>
+            <div className="text-sm font-medium">
+              <label htmlFor="problem-statement">Problem statement</label>
+              <select
+                id="problem-statement"
+                aria-describedby="problem-statement-help"
+                value={track}
+                onChange={(event) => setTrack(event.target.value)}
+                required
+                disabled={pending}
+                className={inputStyle}
+              >
+                <option value="">Choose one</option>
+                {trackOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <span
+                id="problem-statement-help"
+                className="mt-2 block font-normal text-ink/70"
+              >
+                You can change this until your team finalises its entry.
+              </span>
+            </div>
+          </>
         ) : (
           <div className="text-sm font-medium">
             <label htmlFor="team-invite">Team invite link</label>
@@ -142,18 +194,41 @@ export function TeamSetup({
               id="team-invite-help"
               className="mt-2 block font-normal text-ink/70"
             >
-              Joining shares your name with your teammates and gives you read
-              access to the saved project.
+              Sign in, add your details, then confirm joining here. Your name
+              comes from the details you added.
             </span>
+            {preview && (
+              <div className="mt-3 rounded-xl border border-brand/20 bg-panel-blue/70 p-4 font-normal">
+                <p className="text-ink">
+                  You are joining{' '}
+                  <span className="font-semibold">{preview.team_name}</span>.
+                </p>
+                <p className="mt-1 text-ink/75">
+                  Problem statement:{' '}
+                  {trackOptions.find((option) => option.id === preview.track_id)
+                    ?.label ?? 'not chosen yet'}
+                </p>
+              </div>
+            )}
+            {previewError && (
+              <span className="mt-2 block font-normal text-red-900">
+                {previewError}
+              </span>
+            )}
           </div>
         )}
         {error && <Notice error>{error}</Notice>}
-        <PortalButton type="submit" disabled={pending}>
+        <PortalButton
+          type="submit"
+          disabled={pending || (mode === 'join' && !preview)}
+        >
           {pending
             ? 'Setting up your team…'
             : mode === 'create'
               ? 'Create team & continue'
-              : 'Join team & continue'}
+              : preview
+                ? `Join ${preview.team_name}`
+                : 'Join team & continue'}
         </PortalButton>
       </form>
     </section>

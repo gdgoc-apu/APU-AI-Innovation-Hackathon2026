@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
-import type { PortalClient } from '../client'
 import type { PortalSettings, Submission, SubmissionDraft } from '../types'
-import { finalizeSubmission, portalError, saveDraft, uploadDeck } from '../api'
+import { portalError, saveDraft } from '../api'
+import { removeUpload } from '../uploadApi'
+import { attachDeck, readEntry } from '../submissionApi'
+import { startFinalise } from '../jobApi'
+import { useJobStream } from '../useJobStream'
 import {
   emptyDraft,
   formatDeadline,
   isAccepting,
   trackOptions,
   validateDraft,
-  validateDeck,
+  videoLink,
 } from '../validation'
 import { SubmissionReceipt } from './SubmissionReceipt'
 import { DeckDownload } from './DeckDownload'
 import { inputStyle, Notice, PortalButton, StatusPill } from './PortalUI'
+import { PortalDropzone } from './PortalDropzone'
 import { PortalHelp } from './PortalHelp'
 
 function draftFrom(entry: Submission | null): SubmissionDraft {
@@ -24,21 +28,20 @@ function draftFrom(entry: Submission | null): SubmissionDraft {
         summary: entry.summary,
         repository_url: entry.repository_url,
         demo_url: entry.demo_url,
+        video_url: entry.video_url ?? '',
       }
     : { ...emptyDraft }
 }
 
 export function SubmissionForm({
-  client,
-  userId,
+  token,
   initialEntry,
   settings,
   onDirtyChange,
   teamName,
   onSubmitted,
 }: {
-  client: PortalClient
-  userId: string
+  token: string
   initialEntry: Submission | null
   settings: PortalSettings
   onDirtyChange: (dirty: boolean) => void
@@ -50,21 +53,20 @@ export function SubmissionForm({
     ...draftFrom(initialEntry),
     team_name: teamName,
   }))
-  const [file, setFile] = useState<File | null>(null)
   const [phase, setPhase] = useState<
     'saving' | 'uploading' | 'submitting' | null
   >(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [reviewing, setReviewing] = useState(false)
+  const [jobId, setJobId] = useState<string | null>(null)
+  const jobEvent = useJobStream(jobId, token)
   const reviewSummary = useRef<HTMLDivElement>(null)
   const [now, setNow] = useState(Date.now())
-  const fileInput = useRef<HTMLInputElement>(null)
   const errorSummary = useRef<HTMLDivElement>(null)
   const unsaved =
-    !!file ||
     JSON.stringify(draft) !==
-      JSON.stringify({ ...draftFrom(saved), team_name: teamName })
+    JSON.stringify({ ...draftFrom(saved), team_name: teamName })
   const finalized = saved?.status === 'submitted'
   const editable = !finalized && isAccepting(settings, now)
 
@@ -96,39 +98,67 @@ export function SubmissionForm({
     return () => window.removeEventListener('beforeunload', warn)
   }, [unsaved])
 
+  // The queued lock settles the form: the receipt comes from re-reading the entry.
+  useEffect(() => {
+    if (!jobEvent) return
+    if (jobEvent.status === 'completed') {
+      setJobId(null)
+      setPhase(null)
+      setNotice('Your final entry has been locked.')
+      void (async () => {
+        const { submission } = await readEntry(token)
+        if (!submission) return
+        setSaved(submission)
+        onSubmitted(submission)
+      })()
+      return
+    }
+    if (jobEvent.status === 'failed') {
+      setJobId(null)
+      setPhase(null)
+      setError(
+        `Your entry is not locked. ${jobEvent.error ?? 'The lock could not be completed.'} Your saved draft is unchanged, so you can try again.`,
+      )
+    }
+  }, [jobEvent, token, onSubmitted])
+
   function change(field: keyof SubmissionDraft, value: string) {
     setDraft((previous) => ({ ...previous, [field]: value }))
     setNotice('')
+  }
+
+  // The drop area signs and uploads; the API records the key it handed out. A failure
+  // is rethrown so the drop area reports it next to the retry actions.
+  async function recordDeck(key: string) {
+    setError('')
+    setNotice('')
+    const previous = saved?.deck_path ?? null
+    const { submission } = await attachDeck(token, key)
+    setSaved(submission)
+    if (previous && previous !== key)
+      void removeUpload(token, 'deck', previous).catch(() => undefined)
   }
 
   async function persist(final: boolean) {
     setError('')
     setNotice('')
     const errors = validateDraft(draft, final)
-    if (final && !file && !saved?.deck_path)
-      errors.push('Upload your PDF pitch deck.')
+    if (final && !saved?.deck_path) errors.push('Upload your PDF pitch deck.')
     if (errors.length) {
       setError(errors.join(' '))
       return
     }
     setPhase('saving')
+    let submitted = false
     try {
-      if (file) await validateDeck(file)
-      let entry = await saveDraft(client, userId, draft, saved)
+      const entry = await saveDraft(token, draft, saved)
       setSaved(entry)
-      if (file) {
-        setPhase('uploading')
-        entry = await uploadDeck(client, entry, file)
-        setSaved(entry)
-        setFile(null)
-        if (fileInput.current) fileInput.current.value = ''
-      }
       if (final) {
         setPhase('submitting')
-        entry = await finalizeSubmission(client, entry)
-        setSaved(entry)
-        setNotice('Your final entry has been submitted successfully.')
-        onSubmitted(entry)
+        const queued = await startFinalise(token)
+        setJobId(queued.jobId)
+        setNotice('Your entry is being locked. This takes a moment.')
+        submitted = true
       } else {
         setNotice(
           'Draft saved. You can return and continue editing before the deadline.',
@@ -139,7 +169,7 @@ export function SubmissionForm({
         `${final ? 'Your final entry was not submitted. ' : ''}${portalError(error)} Any completed draft save has been kept.`,
       )
     } finally {
-      setPhase(null)
+      if (!submitted) setPhase(null)
     }
   }
 
@@ -151,13 +181,13 @@ export function SubmissionForm({
 
   function reviewEntry() {
     const errors = validateDraft(draft, true)
-    if (!file && !saved?.deck_path) errors.push('Upload your PDF pitch deck.')
+    if (!saved?.deck_path) errors.push('Upload your PDF pitch deck.')
     setError(errors.join(' '))
     if (!errors.length) setReviewing(true)
   }
 
   if (finalized && saved)
-    return <SubmissionReceipt client={client} entry={saved} />
+    return <SubmissionReceipt token={token} entry={saved} />
 
   const requirements = [
     {
@@ -187,7 +217,7 @@ export function SubmissionForm({
     {
       label: 'Pitch deck attached',
       href: '#pitch-deck',
-      complete: !!saved?.deck_path || !!file,
+      complete: !!saved?.deck_path,
     },
   ]
   const completed = requirements.filter((item) => item.complete).length
@@ -356,31 +386,45 @@ export function SubmissionForm({
               className={inputStyle}
             />
           </label>
-          <div className="text-sm font-medium">
-            <label htmlFor="pitch-deck">Pitch deck PDF</label>
+          <label className="block text-sm font-medium" htmlFor="video">
+            {videoLink.label}{' '}
+            <span className="font-normal text-ink/65">(optional)</span>
             <input
-              ref={fileInput}
-              id="pitch-deck"
-              type="file"
-              accept=".pdf,application/pdf"
-              onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null)
-                setNotice('')
-              }}
-              aria-describedby="deck-help"
-              className={`${inputStyle} file:mr-4 file:rounded-md file:border-0 file:bg-panel-blue file:px-3 file:py-1 file:text-sm`}
+              id="video"
+              type="url"
+              value={draft.video_url}
+              onChange={(e) => change('video_url', e.target.value)}
+              maxLength={500}
+              placeholder="https://youtu.be/…"
+              aria-describedby="video-help"
+              className={inputStyle}
             />
+            <span
+              id="video-help"
+              className="mt-1 block text-sm font-normal text-ink/65"
+            >
+              {videoLink.hint}
+            </span>
+          </label>
+          <div className="text-sm font-medium">
+            <span>Pitch deck PDF</span>
+            {editable ? (
+              <PortalDropzone
+                token={token}
+                kind="deck"
+                note="PDF only, up to 10 MB."
+                onUploaded={recordDeck}
+              />
+            ) : null}
             <span
               id="deck-help"
               className="mt-2 block text-xs font-normal text-ink/65"
             >
               PDF only, up to 10 MB. Your team members and organisers can view
               the saved file.{' '}
-              {file
-                ? `Selected: ${file.name}`
-                : saved?.deck_path
-                  ? 'A saved PDF is attached.'
-                  : 'No saved PDF yet.'}
+              {saved?.deck_path
+                ? 'A saved PDF is attached.'
+                : 'No saved PDF yet.'}
             </span>
           </div>
         </fieldset>
@@ -420,7 +464,7 @@ export function SubmissionForm({
             </p>
           </section>
           {saved?.deck_path && (
-            <DeckDownload client={client} path={saved.deck_path} />
+            <DeckDownload token={token} fileKey={saved.deck_path} />
           )}
           {!finalized && (
             <>
@@ -461,7 +505,9 @@ export function SubmissionForm({
                     <div>
                       <dt className="text-ink/70">Pitch deck</dt>
                       <dd className="mt-1 break-words font-medium">
-                        {file?.name ?? 'Your saved PDF'}
+                        {saved?.deck_path
+                          ? 'Your saved PDF'
+                          : 'No PDF attached'}
                       </dd>
                     </div>
                   </dl>

@@ -23,16 +23,16 @@ export function FinalCTA() {
           <span className="text-[#1a56d6]">Let’s build it.</span>
         </h2>
         <p className="mt-6 mb-8 max-w-lg leading-relaxed text-ink/75">
-          Registration is open. Complete the Google Form to join the hackathon —
-          signing in to the workspace does not register your team.
+          Registration is open. Sign in to the team workspace, add your details,
+          and set up your team.
         </p>
         <Registration />
         <p className="mt-6 max-w-lg text-sm leading-relaxed text-ink/70">
-          Already registered?{' '}
+          Returning?{' '}
           <a href="/portal/" className="font-semibold text-brand underline">
             Open your team workspace
           </a>{' '}
-          to create a team and submit your project.
+          to pick up where you left off.
         </p>
       </div>
     </section>

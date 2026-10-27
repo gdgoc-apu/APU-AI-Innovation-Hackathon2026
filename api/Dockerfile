@@ -26,6 +26,8 @@ COPY package.json ./
 # api/package.json marks the compiled output as CommonJS.
 COPY api/package.json ./api/package.json
 COPY --from=build /app/api/dist ./api/dist
+# Read at boot, so the branded template has to travel with the image.
+COPY supabase/templates ./supabase/templates
 
 USER node
 EXPOSE 3000

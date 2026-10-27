@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { downloadDeck, portalError } from '../api'
-import type { PortalClient } from '../client'
 import { Notice, PortalButton } from './PortalUI'
 
 export function DeckDownload({
-  client,
-  path,
+  token,
+  fileKey,
 }: {
-  client: PortalClient
-  path: string
+  token: string
+  fileKey: string
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -16,7 +15,7 @@ export function DeckDownload({
     setPending(true)
     setError('')
     try {
-      await downloadDeck(client, path)
+      await downloadDeck(token, fileKey)
     } catch (error) {
       setError(portalError(error))
     } finally {

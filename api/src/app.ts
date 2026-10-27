@@ -6,6 +6,7 @@ export function configureApp(
   config: ApiConfig,
 ): INestApplication {
   app.setGlobalPrefix('v1', { exclude: ['health'] })
-  if (config.allowedOrigin) app.enableCors({ origin: config.allowedOrigin })
+  if (config.allowedOrigins.length > 0)
+    app.enableCors({ origin: config.allowedOrigins })
   return app
 }
