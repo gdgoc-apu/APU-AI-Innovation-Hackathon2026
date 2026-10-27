@@ -1,0 +1,7 @@
+services:
+  frontend:
+    image: apu-hackathon-frontend:${TAG:-latest}
+    container_name: apu-hackathon-frontend
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:4321:80'
