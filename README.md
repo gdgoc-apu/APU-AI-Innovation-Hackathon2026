@@ -1,10 +1,16 @@
 <p align="center">
-  <img src="public/favicon.svg" alt="GDG on Campus Asia Pacific University" width="96" height="96" />
+  <img src="public/partners/nexconnect-2026.png" alt="NexConnect 2026: IoT, Cloud and Networking. Connect, innovate, transform." width="280" />
 </p>
 
-# APU Cloud Innovation Hackathon 2026
+<h1 align="center">APU Cloud Innovation Hackathon 2026</h1>
 
-Astro + React + TypeScript + Tailwind CSS, managed with npm. Use Node.js 22.23.4 or newer and npm 9.6.5 or newer.
+<p align="center">
+  <strong>NexConnect 2026</strong> — When Cloud, IoT, and Network Converge.<br />
+  Organised by APU School of Technology, with GDGOC APU supporting event coordination.<br />
+  Asia Pacific University, Kuala Lumpur · 26 Oct – 17 Nov 2026
+</p>
+
+Public event site, participant team workspace, and portal API for the hackathon. The site is Astro with React islands, TypeScript, and Tailwind CSS. The API is a NestJS service. Use Node.js 22.23.4 or newer and npm 9.6.5 or newer.
 
 ## Development
 
@@ -12,6 +18,8 @@ Astro + React + TypeScript + Tailwind CSS, managed with npm. Use Node.js 22.23.4
 npm install
 npm run dev
 ```
+
+The site runs at `http://localhost:4321`. Copy `.env.example` to `.env` before working on sign-in, uploads, or submissions. Public Supabase values are safe in the frontend; never put a service-role or secret key in this repository.
 
 ## Verification
 
@@ -22,60 +30,90 @@ npm run test
 npm run build
 ```
 
-## Project structure
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Astro dev server |
+| `npm run check` | Astro types, API types, ESLint, and Prettier |
+| `npm run test` | Site and portal unit tests |
+| `npm run test:api` | API tests (builds `api/` first) |
+| `npm run build` | Type-check, then static `dist/` |
+| `npm run build:api` | Compile the NestJS API |
+| `npm run start:api` | Run the API from `.env` |
+| `npm run email:preview` | Render the sign-in email locally |
 
-- `src/pages/`: Astro routes. `index.astro` composes the home page.
-- `src/layouts/`: shared Astro document layout, metadata, favicon, and theme import.
-- `src/app/`: navigation configuration and Tailwind theme tokens.
-- `src/features/hackathon/content.ts`: typed event content and registration URL.
-- `src/features/hackathon/sections/`: one component per page section.
-- `src/components/layout/`: navigation and footer.
-- `src/features/hackathon/components/`: event registration and artwork.
-- `src/components/ui/`: feature-independent sections, action links, and layout styles.
-- `astro.config.ts`: React integration, static output, and Tailwind Vite plugin.
+`npm run typecheck` runs `astro check`. `npm run lint` checks TypeScript and React source. Prettier formats `.astro` files with `prettier-plugin-astro`. Commit `package-lock.json` after dependency changes made with `npm install`; use `npm ci` for a reproducible setup.
 
-Keep interaction state inside the component that owns it. Use semantic HTML and accessible controls. Use explicit Tailwind class maps for style variants so every variant is included at build time.
+## Routes
 
-Astro owns the HTML document and routing; there is no manual React root or standalone Vite entry page. `src/app/theme.css` contains Tailwind imports, design tokens, and shared accessibility defaults. Page styling uses Tailwind utilities.
+| Path | Page |
+| --- | --- |
+| `/` | Landing page: theme, challenges, timeline, prizes, FAQ, registration |
+| `/event/` | Schedule, participation rules, and FAQs |
+| `/community/` | Speakers, mentors, judges, and partners |
+| `/portal/` | Team workspace: sign-in, roster, and project submission |
 
-## Static pages and React islands
+Shared navigation, metadata, favicon links, and the footer live in `src/layouts/SiteLayout.astro`. The home page is static HTML. Add a `client:*` directive only on a component that needs browser interaction. The header uses `client:load` for the mobile menu and section tracking. FAQs use native `details` elements.
 
-The home page is generated as HTML at build time. Existing React section components render on the server without shipping their component JavaScript to the browser. The header uses `client:load` because its mobile menu and section tracking need React in the browser. FAQs use native `details` elements and need no client-side framework code.
+## Event content
 
-For a new public page, add a `.astro` route under `src/pages/` and reuse `SiteLayout.astro`. Add a `client:*` directive only to a component that needs client-side interaction. Avoid hydrating the entire page.
+Edit `src/features/hackathon/content.ts` for the name, date, venue, tracks, timeline, FAQs, prizes, and registration state. The RM6,000 prize pool is the sum of the five award amounts in that file.
 
-Public routes are `/` (event landing page), `/event/` (schedule, participation rules, FAQs), and `/community/` (speakers, mentors, judges, partners). Shared navigation, metadata, favicon links, and footer live in `SiteLayout.astro`. Approved people and sponsor details can be added in `src/features/hackathon/directory.ts`; empty groups show honest announcement states.
+Published milestones:
 
-The SVG favicon is the master asset in `public/favicon.svg`. PNG, ICO, and Apple touch icons provide browser and home-screen fallbacks. Update all variants together when changing the brand symbol.
+- Registration opens 26 October and closes 8 November 2026, 11:59 PM MYT
+- Problem statement briefing and Gemini training: 3 November, 6:00–9:00 PM MYT
+- Prototype submission deadline: 10 November 2026, 11:59 PM MYT
+- Assessment: 11–14 November; top five announced 15 November
 
-`npm run typecheck` runs `astro check` for both Astro and TypeScript components. `npm run lint` checks TypeScript and React source. Prettier formats `.astro` files using `prettier-plugin-astro`. The build runs Astro's type checks before generating `dist/`.
+Registration is open and points at the official Google Form. Teams are 2–5 people, including the leader. Registering on the form and creating a workspace account are separate steps. Judging criteria are not published yet.
 
-## Event updates
-
-Edit `src/features/hackathon/content.ts` to update the date, venue, tracks, timeline, FAQs, prizes, and registration state. The RM6,000 prize pool is calculated from the five award amounts in that file. Dates and eligibility are unconfirmed. Replace these with approved event details before publishing.
-
-To enable registration, replace `event.registration` with:
+To change registration state, replace `event.registration`:
 
 ```ts
 registration: {
   status: 'open',
-  url: 'https://your-real-registration-form.example',
+  url: 'https://forms.gle/hUwwa6zvepqhT6fr6',
 }
 ```
 
-Upcoming and closed states require a message instead of a URL. The interface displays these as information rather than inactive buttons.
+Upcoming and closed states use a `message` instead of a URL. The interface shows that message as information, not as a disabled button.
 
-## Component boundaries
+Confirmed people and sponsor details go in `src/features/hackathon/directory.ts`. Empty groups show an announcement state. Partner lockup order is NexConnect 2026, NTT DATA, Google Cloud, then GDGOC APU. Asset sources are recorded in [docs/partner-assets.md](docs/partner-assets.md).
 
-- Shared UI components receive props and do not import feature content.
-- Feature components own event-specific decisions and compose shared UI.
-- Header receives navigation items from the application. Menu and section-tracking state stay local to Header, with observer and listener cleanup.
-- Use native links and disclosure elements before adding JavaScript or a UI library.
-- Extract a component when it has a distinct responsibility or repeated use. Keep single-use markup inline rather than creating generic configuration renderers.
-- GSAP and ScrollTrigger provide the shared motion layer in `src/app/motion.ts` without hydrating the static sections. The entrance plays once per browser-tab visit using session storage; hash links and reduced-motion preferences bypass it. Skip intro, Escape, and a 3.5-second fallback keep entry immediate when needed. Supporting motion covers challenge cards, timeline connections, the mobile menu, and FAQ answers.
+The site favicon (`public/favicon.svg`) is the GDG on Campus chapter mark. PNG, ICO, and Apple touch icons are the browser and home-screen fallbacks. Update those together when the chapter symbol changes. The NexConnect mark above is the event logo at `public/partners/nexconnect-2026.png`.
 
-Use npm to manage dependencies. Commit `package-lock.json` after dependency changes made with `npm install`; use `npm ci` for reproducible setup.
+## Submission portal
 
-The submission portal uses Supabase Auth, PostgreSQL, and private Storage. See [submission portal setup and hosting](docs/submission-portal.md) before enabling it. Add your public project configuration from `.env.example`, apply the reviewed schema to a fresh Supabase project, configure custom SMTP, and provision organiser accounts. No secret/service-role key belongs in this frontend.
+The workspace uses Supabase Auth and PostgreSQL, with pitch decks and resumes stored in S3. The API signs uploads, checks the caller’s own token, and holds no service-role key. Redis is only the finalisation queue.
 
-Portal source lives in `src/features/portal/` and has one route, `/portal/`. Organiser review and judging are a separate app in its own repository (checked out at `../Judge-Portal`); it reads `GET /v1/me` to learn whether the account is an organiser, a judge, or both. Judges leave private comments and optional scores on submitted projects after `supabase/schemas/judges.sql` is applied. Supabase configuration is required for live authentication and saved submissions. Deploy the generated `dist/` folder after checks and build pass.
+Setup, schema order, SMTP, and organiser accounts are in [docs/submission-portal.md](docs/submission-portal.md). Launch checks are in [docs/launch-readiness.md](docs/launch-readiness.md).
+
+- Participant UI: `src/features/portal/`, route `/portal/`
+- API: `api/`
+- Schema: `supabase/schemas/`
+- Production compose file: `compose.yaml`
+
+Organiser review and judging are a separate app (checked out at `../Judge-Portal`). It reads `GET /v1/me` to learn whether the account is an organiser, a judge, or both. Judges leave private comments and optional scores after `supabase/schemas/judges.sql` is applied.
+
+Deploy the generated `dist/` folder after checks and the site build pass. The API is its own image; see `compose.yaml`.
+
+## Project structure
+
+- `src/pages/`: Astro routes. `index.astro` composes the home page.
+- `src/layouts/`: document layout, metadata, favicon, and theme import.
+- `src/app/`: navigation, Tailwind tokens, and shared motion.
+- `src/features/hackathon/content.ts`: typed event content and registration URL.
+- `src/features/hackathon/sections/`: one component per page section.
+- `src/features/hackathon/directory.ts`: partners and community groups.
+- `src/features/portal/`: team workspace UI.
+- `src/components/layout/`: header, footer, and back-to-top.
+- `src/components/brand/`: chapter mark and splash.
+- `src/components/ui/`: shared sections, action links, and layout styles.
+- `api/`: NestJS portal API.
+- `astro.config.ts`: React integration, static output, and the Tailwind Vite plugin.
+
+Keep interaction state inside the component that owns it. Use semantic HTML and accessible controls. Use explicit Tailwind class maps for style variants so every variant is included at build time.
+
+Astro owns the HTML document and routing. There is no manual React root. `src/app/theme.css` holds Tailwind imports, design tokens, and shared accessibility defaults.
+
+Shared UI components receive props and do not import feature content. Feature components own event-specific decisions. Header receives navigation items from the application; menu and section-tracking state stay local, with observer and listener cleanup. Prefer native links and disclosure elements before adding JavaScript. GSAP and ScrollTrigger live in `src/app/motion.ts` and do not hydrate the static sections. The entrance plays once per browser-tab visit; hash links and reduced-motion preferences bypass it.
