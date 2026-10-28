@@ -368,8 +368,9 @@ export function SubmissionForm({
               id="repository-help"
               className="mt-2 block text-xs font-normal text-ink/65"
             >
-              Use HTTPS. If the repository is private, arrange reviewer access
-              with the organisers.
+              Use an HTTPS link to GitHub, GitLab or Bitbucket. If the
+              repository is private, arrange reviewer access with the
+              organisers.
             </span>
           </div>
           <label className="block text-sm font-medium" htmlFor="demo">
