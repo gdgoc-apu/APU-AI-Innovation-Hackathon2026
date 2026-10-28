@@ -14,6 +14,7 @@ import { TeamSetup } from './components/TeamSetup'
 import { TeamRoster } from './components/TeamRoster'
 import { SubmissionReceipt } from './components/SubmissionReceipt'
 import { PortalProgress } from './components/PortalProgress'
+import { DiscordInvite } from './components/DiscordInvite'
 
 function Workspace({
   token,
@@ -262,6 +263,7 @@ function SignedIn({
     )
   return (
     <div className="space-y-6">
+      <DiscordInvite />
       <details className="rounded-2xl border border-ink/10 bg-canvas p-4">
         <summary className="cursor-pointer text-sm font-semibold">
           Your details

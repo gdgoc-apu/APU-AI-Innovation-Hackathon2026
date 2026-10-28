@@ -372,6 +372,19 @@ body[data-surface='portal'] .scroll-progress {
 .prize-honours__entry svg {
   flex-shrink: 0;
 }
+/* Label takes over the row's top spacing so the gap isn't doubled. */
+.prize-honours__label {
+  margin: 2.5rem 0 0;
+  text-align: center;
+}
+.prize-honours__label + .prize-honours {
+  margin-top: 0.75rem;
+}
+@media (min-width: 768px) {
+  .prize-honours__label {
+    margin-top: 3.5rem;
+  }
+}
 @media (max-width: 359px) {
   .prize-podium {
     gap: 0.25rem;

@@ -12,6 +12,14 @@ COPY api ./api
 COPY shared ./shared
 RUN npm run build:api
 
+# ---- dev: not shipped. Compose bind-mounts api/, shared/ and supabase/templates over these. ----
+# The first build runs before the watchers so node has a main.js to start; tsc still emits on
+# type errors, so a broken file doesn't stop the container.
+FROM build AS dev
+ENV NODE_ENV=development PORT=3000
+EXPOSE 3000
+CMD ["sh", "-c", "npm run build:api; npx tsc -p api/tsconfig.json --watch --preserveWatchOutput & exec node --watch api/dist/api/src/main.js"]
+
 # The root package.json also carries the whole frontend (astro, react, three, uppy...).
 # Rewrite it to only the API's runtime packages, then install against the existing lockfile
 # so versions stay pinned while everything else is pruned from the image.

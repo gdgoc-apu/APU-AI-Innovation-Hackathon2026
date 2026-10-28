@@ -1,40 +1,50 @@
 # DEV (laptop). Compose auto-loads this file on a plain `docker compose up`.
 # NEVER copy this file to the VPS: it would be merged into prod automatically.
 #
-# Assumed layout (adjust the contexts if yours differs):
-#   ./frontend  (has the multi-stage Dockerfile with a `dev` target)
-#   ./api       (needs a matching `dev` target)
-#   ./.env      (API values for local dev; point at a DEV database, never production)
+# Layout (both images build from the repo root, like CI does):
+#   .                  Astro frontend, ./Dockerfile `dev` target
+#   api/Dockerfile     NestJS API, `dev` target; needs the root package.json and shared/
+#   ./.env             API values for local dev (see .env.example); point at a DEV Supabase, never production
 #
 # URLs once running:
 #   frontend  http://localhost:4321
 #   api       http://localhost:3000/v1   (and /health)
 #
-# The browser (not Docker) calls the API, so the API's allowed origins must include
-# http://localhost:4321 or the browser blocks every request with a CORS error.
+# The browser (not Docker) calls the API, so FRONTEND_ORIGIN is pinned to the dev server below;
+# otherwise the browser blocks every request with a CORS error.
 services:
   frontend:
     build:
-      context: ./frontend
+      context: .
       target: dev
     ports:
-      - '127.0.0.1:4321:4321'          # localhost only, not the whole LAN
+      - '127.0.0.1:4321:4321' # localhost only, not the whole LAN
     environment:
       # Dev server reads these at runtime (no rebuild needed). Prod bakes them in at build time.
       PUBLIC_SUPABASE_URL: ${PUBLIC_SUPABASE_URL:-}
       PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${PUBLIC_SUPABASE_PUBLISHABLE_KEY:-}
-      PUBLIC_PORTAL_API_URL: ${PUBLIC_PORTAL_API_URL:-http://localhost:3000/v1}
-      CHOKIDAR_USEPOLLING: 'true'      # file-watching over bind mounts on Docker Desktop (Mac/Windows)
+      # Pinned, not read from .env: a prod value there would point the dev site at the live API.
+      PUBLIC_PORTAL_API_URL: http://localhost:3000/v1
+      # Read by astro.config.ts: Docker Desktop (Mac/Windows) bind mounts don't deliver file events.
+      CHOKIDAR_USEPOLLING: 'true'
     volumes:
-      - ./frontend:/app                # live code reload
-      - /app/node_modules              # keep the container's modules, not the host's
+      - .:/app # live code reload
+      - /app/node_modules # keep the container's modules, not the host's
 
   api:
     build:
-      context: ./api
+      context: .
+      dockerfile: api/Dockerfile
       target: dev
     ports:
       - '127.0.0.1:3000:3000'
+    environment:
+      FRONTEND_ORIGIN: http://localhost:4321
+      # tsc --watch polls instead of relying on file events from the bind mount.
+      TSC_WATCHFILE: DynamicPriorityPolling
+      TSC_WATCHDIRECTORY: DynamicPriorityPolling
+    # Only the API's sources are mounted; node_modules stays the image's own.
     volumes:
-      - ./api:/app
-      - /app/node_modules
+      - ./api:/app/api
+      - ./shared:/app/shared
+      - ./supabase/templates:/app/supabase/templates:ro
