@@ -7,7 +7,10 @@ import {
 
 test('shouldPinTimeline only when desktop and motion allowed', () => {
   assert.equal(shouldPinTimeline({ desktop: true, reduceMotion: false }), true)
-  assert.equal(shouldPinTimeline({ desktop: false, reduceMotion: false }), false)
+  assert.equal(
+    shouldPinTimeline({ desktop: false, reduceMotion: false }),
+    false,
+  )
   assert.equal(shouldPinTimeline({ desktop: true, reduceMotion: true }), false)
   assert.equal(shouldPinTimeline({ desktop: false, reduceMotion: true }), false)
 })
