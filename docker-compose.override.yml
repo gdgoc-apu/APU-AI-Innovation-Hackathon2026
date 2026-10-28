@@ -1,0 +1,40 @@
+# DEV (laptop). Compose auto-loads this file on a plain `docker compose up`.
+# NEVER copy this file to the VPS: it would be merged into prod automatically.
+#
+# Assumed layout (adjust the contexts if yours differs):
+#   ./frontend  (has the multi-stage Dockerfile with a `dev` target)
+#   ./api       (needs a matching `dev` target)
+#   ./.env      (API values for local dev; point at a DEV database, never production)
+#
+# URLs once running:
+#   frontend  http://localhost:4321
+#   api       http://localhost:3000/v1   (and /health)
+#
+# The browser (not Docker) calls the API, so the API's allowed origins must include
+# http://localhost:4321 or the browser blocks every request with a CORS error.
+services:
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    ports:
+      - '127.0.0.1:4321:4321'          # localhost only, not the whole LAN
+    environment:
+      # Dev server reads these at runtime (no rebuild needed). Prod bakes them in at build time.
+      PUBLIC_SUPABASE_URL: ${PUBLIC_SUPABASE_URL:-}
+      PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${PUBLIC_SUPABASE_PUBLISHABLE_KEY:-}
+      PUBLIC_PORTAL_API_URL: ${PUBLIC_PORTAL_API_URL:-http://localhost:3000/v1}
+      CHOKIDAR_USEPOLLING: 'true'      # file-watching over bind mounts on Docker Desktop (Mac/Windows)
+    volumes:
+      - ./frontend:/app                # live code reload
+      - /app/node_modules              # keep the container's modules, not the host's
+
+  api:
+    build:
+      context: ./api
+      target: dev
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      - ./api:/app
+      - /app/node_modules

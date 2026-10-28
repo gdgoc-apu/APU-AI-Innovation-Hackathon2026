@@ -1,0 +1,45 @@
+# PROD (VPS, tenant cindy). Merged on top of docker-compose.yml.
+# On the VPS put this in ~/apu-hackathon/.env so a plain `docker compose` always means prod:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+# Only copy docker-compose.yml and this file to the VPS (never docker-compose.override.yml).
+#
+# .env on the VPS is hand-maintained (the API's values, see .env.example); CD only rewrites
+# its TAG= line. Changing an API value needs only `docker compose up -d`, not a rebuild.
+# The frontend's PUBLIC_* values are baked into the static bundle at CI build time instead
+# (PUBLIC_PORTAL_API_URL=/v1).
+#
+# Start order matters (the edge network is external, owned by edgectl):
+#   1. edgectl init
+#   2. docker compose up -d
+#   3. edgectl add hackathon        apu-hackathon-frontend:80 --host <your-domain>
+#   4. edgectl add hackathon-api    apu-hackathon-api:3000    --host <your-domain> --path /v1
+#   5. edgectl add hackathon-health apu-hackathon-api:3000    --host <your-domain> --path /health
+#
+# The API serves under /v1 (setGlobalPrefix) with /health excluded; edgectl does not strip prefixes.
+# No host ports are published anywhere. The frontend and api are on the shared edge network;
+# redis is reachable only on this project's internal network.
+services:
+  frontend:
+    image: apu-hackathon-frontend:${TAG:-latest}
+    container_name: apu-hackathon-frontend
+    restart: unless-stopped
+    networks:
+      edge:
+        aliases: [apu-hackathon-frontend]   # project-prefixed: avoids alias collisions on the shared network
+
+  api:
+    image: apu-hackathon-api:${TAG:-latest}
+    container_name: apu-hackathon-api
+    restart: unless-stopped
+    networks:
+      edge:
+        aliases: [apu-hackathon-api]        # `internal` is inherited from the base file
+
+  redis:
+    container_name: apu-hackathon-redis
+    restart: unless-stopped
+
+networks:
+  edge:
+    name: cindy-edge        # <your-username>-edge: must match what `edgectl init` created
+    external: true
