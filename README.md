@@ -80,7 +80,7 @@ Upcoming and closed states use a `message` instead of a URL. The interface shows
 
 Confirmed people and sponsor details go in `src/features/hackathon/directory.ts`. Empty groups show an announcement state. Partner lockup order is NexConnect 2026, NTT DATA, Google Cloud, then GDGOC APU. Asset sources are recorded in [docs/partner-assets.md](docs/partner-assets.md).
 
-The site favicon (`public/favicon.svg`) is the GDG on Campus chapter mark. PNG, ICO, and Apple touch icons are the browser and home-screen fallbacks. Update those together when the chapter symbol changes. The NexConnect mark above is the event logo at `public/partners/nexconnect-2026.png`.
+The site favicon uses the NexConnect 2026 event logo (`public/partners/nexconnect-2026.png`). PNG, ICO, SVG, and Apple touch icons in `public/` are derived from that mark — regenerate them with `node scripts/generate-favicon.mjs` if the logo changes.
 
 ## Submission portal
 
