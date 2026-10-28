@@ -12,6 +12,22 @@ export function callerClient(config: ApiConfig, token: string): SupabaseClient {
 /** Thrown when a lookup could not be answered, so an outage is never read as "no". */
 export class CallerLookupError extends Error {}
 
+/** A client that acts as the caller once their own rows confirm they organise. */
+export async function organiserClient(options: {
+  config: ApiConfig
+  token: string
+  userId: string
+  /** Wraps a lookup outage in the caller's own failure type. */
+  outage: (message: string) => Error
+  /** The failure a caller who does not organise receives. */
+  refusal: () => Error
+}): Promise<SupabaseClient> {
+  const client = callerClient(options.config, options.token)
+  const organises = await isOrganiser(client, options.userId, options.outage)
+  if (!organises) throw options.refusal()
+  return client
+}
+
 /** Whether the caller's own rows list them as an organiser. */
 export async function isOrganiser(
   client: SupabaseClient,

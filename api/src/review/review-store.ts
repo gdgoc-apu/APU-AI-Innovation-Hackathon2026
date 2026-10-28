@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { API_CONFIG, type ApiConfig } from '../config'
-import { callerClient, isOrganiser } from '../supabase/caller'
+import { organiserClient } from '../supabase/caller'
 import {
   type EntryFilter,
   type PortalWindow,
@@ -199,22 +199,17 @@ export class SupabaseReviewStore implements ReviewStore {
 
   /** The caller's client, once their own rows confirm they organise. */
   private async organiserClient(token: string, userId: string) {
-    const client = this.client(token)
-    const organises = await isOrganiser(
-      client,
+    return organiserClient({
+      config: this.config,
+      token,
       userId,
-      (message) => new ReviewStoreError('unavailable', message),
-    )
-    if (!organises)
-      throw new ReviewStoreError(
-        'not_organizer',
-        'Only organisers can review registrations.',
-      )
-    return client
-  }
-
-  private client(token: string) {
-    return callerClient(this.config, token)
+      outage: (message) => new ReviewStoreError('unavailable', message),
+      refusal: () =>
+        new ReviewStoreError(
+          'not_organizer',
+          'Only organisers can review registrations.',
+        ),
+    })
   }
 }
 

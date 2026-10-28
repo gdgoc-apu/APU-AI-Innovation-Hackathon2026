@@ -22,6 +22,7 @@ import {
   type UploadProblem,
 } from '../../../shared/portal/field-rules'
 import { STORAGE, type StoragePort } from './s3-storage'
+import { objectKey } from './object-key'
 import { FILE_ACCESS, type FileAccess } from './file-access'
 import { DECK_LEADER_REFUSAL } from '../submissions/submission'
 
@@ -138,9 +139,9 @@ export class UploadsService {
     )
   }
 
-  /** Callers and the database hold the key alone; the storage prefix is added at this boundary. */
+  /** The bucket path for a stored file, which callers and the database name by key alone. */
   private objectKey(kind: UploadKind, key: string): string {
-    return `${this.config.aws.prefixes[kind]}/${key}`
+    return objectKey(kind, key, this.config.aws.prefixes)
   }
 
   /** The kind and key of a file the caller may read, refused the same way for every file action. */

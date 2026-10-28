@@ -106,7 +106,7 @@ export class SupabaseJudgeStore implements JudgeStore {
     submissionId: string,
     input: ReviewInput,
   ): Promise<JudgeReview> {
-    const client = await this.judgeClient(token, userId)
+    const client = await this.commenterClient(token, userId)
     const result = await client
       .from('submission_comments')
       .upsert(
@@ -170,6 +170,22 @@ export class SupabaseJudgeStore implements JudgeStore {
         'Only judges can open the judging workspace.',
       )
     return client
+  }
+
+  /**
+   * Anyone who may review: judges and organisers both leave a note and a score.
+   * The database accepts both authors, so this mirrors its rule.
+   */
+  private async commenterClient(token: string, userId: string) {
+    const client = this.client(token)
+    const outage = (message: string) =>
+      new JudgeStoreError('unavailable', message)
+    if (await isJudge(client, userId, outage)) return client
+    if (await isOrganiser(client, userId, outage)) return client
+    throw new JudgeStoreError(
+      'not_allowed',
+      'Only judges and organisers can review an entry.',
+    )
   }
 
   private client(token: string) {

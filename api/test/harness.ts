@@ -36,6 +36,19 @@ import {
   ReviewStoreError,
   type ReviewStore,
 } from '../src/review/review-store'
+import {
+  ParticipantsRefusal,
+  type NewTeam,
+  type ParticipantFields,
+  type RosterGroup,
+  type RosterPage,
+  type RosterQuery,
+  type TeamFields,
+} from '../src/review/participants'
+import {
+  PARTICIPANTS_STORE,
+  type ParticipantsStore,
+} from '../src/review/participants-store'
 import { ROLES_STORE } from '../src/account/roles-store'
 import type { JudgeProject, JudgeReview, ReviewInput } from '../src/judge/judge'
 import {
@@ -175,6 +188,7 @@ export async function buildApp(
   review: MemoryReviewStore = new MemoryReviewStore(),
   judge: MemoryJudgeStore = new MemoryJudgeStore(),
   email: EmailDoubles = emailDoubles(),
+  participants: MemoryParticipantsStore = new MemoryParticipantsStore(),
 ): Promise<INestApplication> {
   const config: ApiConfig = email.mailgun
     ? { ...testConfig, email: { ...testConfig.email, mailgun: email.mailgun } }
@@ -195,6 +209,8 @@ export async function buildApp(
     .useValue(queue)
     .overrideProvider(REVIEW_STORE)
     .useValue(review)
+    .overrideProvider(PARTICIPANTS_STORE)
+    .useValue(participants)
     .overrideProvider(JUDGE_STORE)
     .useValue(judge)
     // Roles are read from the same doubles the review and judge stores use, so a test marks a
@@ -657,7 +673,11 @@ export class MemoryJudgeStore implements JudgeStore {
     submissionId: string,
     input: ReviewInput,
   ): Promise<JudgeReview> {
-    this.assertJudge(userId)
+    if (!this.judgeIds.has(userId) && !this.organiserIds.has(userId))
+      throw new JudgeStoreError(
+        'not_allowed',
+        'Only judges and organisers can review an entry.',
+      )
     const review: JudgeReview = {
       submissionId,
       authorId: userId,
@@ -681,5 +701,161 @@ export class MemoryJudgeStore implements JudgeStore {
       this.projectRows.find((project) => project.submission.id === submissionId)
         ?.submission.owner_id ?? null
     )
+  }
+}
+
+export type ParticipantCall = { action: string; args: unknown[] }
+
+/**
+ * Stands in for the organiser administration schema: groups, filters and pages the roster the way
+ * the database function does, records every write, and fails on demand so refusals can be mapped.
+ */
+export class MemoryParticipantsStore implements ParticipantsStore {
+  organiserIds = new Set<string>([USER_ID])
+  groups: RosterGroup[] = []
+  calls: ParticipantCall[] = []
+  /** Keyed by store method, so a test names the action it expects to be turned away. */
+  refusals = new Map<string, ParticipantsRefusal>()
+
+  refuse(action: string, refusal: ParticipantsRefusal): void {
+    this.refusals.set(action, refusal)
+  }
+
+  private assertOrganiser(userId: string): void {
+    if (!this.organiserIds.has(userId))
+      throw new ParticipantsRefusal(
+        'not_organizer',
+        'not_organizer',
+        'Only organisers can manage registrations.',
+      )
+  }
+
+  private record(action: string, args: unknown[]): void {
+    this.calls.push({ action, args })
+    const refusal = this.refusals.get(action)
+    if (refusal) throw refusal
+  }
+
+  async roster(
+    _token: string,
+    userId: string,
+    query: RosterQuery,
+  ): Promise<RosterPage> {
+    this.assertOrganiser(userId)
+    this.record('roster', [query])
+    const term = query.query.trim().toLowerCase()
+    const matches = (group: RosterGroup) =>
+      term === '' ||
+      group.teamName.toLowerCase().includes(term) ||
+      group.members.some((member) =>
+        [member.icName, member.university, member.course, member.whatsapp]
+          .join(' ')
+          .toLowerCase()
+          .includes(term.replace('+', '')),
+      )
+    const filtered = this.groups.filter(matches)
+    const page = filtered.slice(query.offset, query.offset + query.limit)
+    return {
+      groups: page.map((group) =>
+        group.teamId === null
+          ? { ...group, members: group.members.slice(0, 25) }
+          : group,
+      ),
+      totalGroups: filtered.length,
+      totalTeams: filtered.filter((group) => group.teamId !== null).length,
+      totalMembers: filtered.reduce(
+        (total, group) => total + group.memberCount,
+        0,
+      ),
+      withoutTeamTotal:
+        filtered.find((group) => group.teamId === null)?.memberCount ?? 0,
+    }
+  }
+
+  async updateProfile(
+    _token: string,
+    userId: string,
+    participantId: string,
+    fields: ParticipantFields,
+  ): Promise<void> {
+    this.assertOrganiser(userId)
+    this.record('updateProfile', [participantId, fields])
+  }
+
+  async deleteProfile(
+    _token: string,
+    userId: string,
+    participantId: string,
+  ): Promise<void> {
+    this.assertOrganiser(userId)
+    this.record('deleteProfile', [participantId])
+  }
+
+  async createTeam(
+    _token: string,
+    userId: string,
+    team: NewTeam,
+  ): Promise<void> {
+    this.assertOrganiser(userId)
+    this.record('createTeam', [team])
+  }
+
+  async updateTeam(
+    _token: string,
+    userId: string,
+    teamId: string,
+    fields: TeamFields,
+  ): Promise<void> {
+    this.assertOrganiser(userId)
+    this.record('updateTeam', [teamId, fields])
+  }
+
+  async deleteTeam(
+    _token: string,
+    userId: string,
+    teamId: string,
+  ): Promise<void> {
+    this.assertOrganiser(userId)
+    this.record('deleteTeam', [teamId])
+  }
+
+  async setMemberTeam(
+    _token: string,
+    userId: string,
+    teamId: string,
+    participantId: string,
+    teamMax: number,
+  ): Promise<void> {
+    this.assertOrganiser(userId)
+    this.record('setMemberTeam', [teamId, participantId, teamMax])
+  }
+
+  async removeMember(
+    _token: string,
+    userId: string,
+    teamId: string,
+    participantId: string,
+  ): Promise<void> {
+    this.assertOrganiser(userId)
+    this.record('removeMember', [teamId, participantId])
+  }
+
+  async setTeamLeader(
+    _token: string,
+    userId: string,
+    teamId: string,
+    participantId: string,
+  ): Promise<void> {
+    this.assertOrganiser(userId)
+    this.record('setTeamLeader', [teamId, participantId])
+  }
+
+  async discardEntry(
+    _token: string,
+    userId: string,
+    teamId: string,
+  ): Promise<void> {
+    this.assertOrganiser(userId)
+    this.record('discardEntry', [teamId])
   }
 }

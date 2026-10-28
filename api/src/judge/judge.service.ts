@@ -41,7 +41,7 @@ export class JudgeService {
     if (ownLeader !== null && ownLeader === owner)
       throw new ForbiddenException({
         code: 'own_team',
-        message: 'You cannot score a project from your own team.',
+        message: 'You cannot review a project from your own team.',
       })
     const review = await this.guard(() =>
       this.store.save(token, userId, submissionId, input),

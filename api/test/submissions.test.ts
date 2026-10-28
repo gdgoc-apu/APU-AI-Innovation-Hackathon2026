@@ -91,7 +91,7 @@ test('a team entry is read and saved through the API', async (t) => {
         assert.equal(response.body.code, 'invalid_draft')
         assert.equal(
           response.body.message,
-          'Repository must be an HTTPS URL of at most 500 characters, without login credentials.',
+          'Repository must be an HTTPS link to GitHub, GitLab or Bitbucket, of at most 500 characters, without login credentials.',
         )
       },
     )

@@ -17,8 +17,8 @@ For an event with 100–300 registered users, begin with a static host such as C
 ## Implemented workflow
 
 - `/portal/`: individual Google/email accounts, team creation and invite links, a shared roster and saved project, one leader-managed entry per team, private PDF up to 10 MB, and a locked final receipt.
-- Organiser review lives in the **staff app** described below, not on this site: entries with status filtering and pagination, PDF downloads, judge notes, a registrations CSV export, and a database-controlled submission window/deadline.
-- The staff app is its own repository and deployable. It asks the API which roles the signed-in account holds (`GET /v1/me`, answered from `portal_organizers` and `portal_judges`), then shows the organiser surface, the judging surface, or both. Authorised judge accounts open submitted projects, download decks, and leave one private note with an optional score (1–10, kept to two decimals) per project. Teams cannot read judge notes; organisers can read all of them.
+- Organiser review lives in the **staff app** described below, not on this site: entries with status filtering, search and pagination, PDF downloads, the notes and scores staff leave on each entry, two CSV exports, and a database-controlled submission window/deadline.
+- The staff app is its own repository and deployable. It asks the API which roles the signed-in account holds (`GET /v1/me`, answered from `portal_organizers` and `portal_judges`), then shows the organiser surface, the judging surface, or both. Authorised judge accounts open submitted projects, download decks, and leave one note with an optional score (1–10, kept to two decimals) per project. Organisers read every note and write one of their own, scored the same way, from the entry they are reviewing. Teams cannot read any of it.
 - Final entries cannot be edited or deleted by captains. Organisers can review entries but cannot modify a captain’s project through the frontend.
 - Draft saves use a version check to detect stale tabs. Completed draft saves are retained if a later upload or final-submit step fails.
 - Replacements create immutable PDF object paths; the old unlinked draft file is then removed. Final files cannot be overwritten. Failed or interrupted uploads may leave unlinked objects for an organiser to clean up after the event.
@@ -42,7 +42,7 @@ The app carries a copy of the judging contract (`src/lib/contract.ts` in that re
 
 Create a project in the organisation that will own the event. Use a nearby region appropriate to your participants. Keep backups and database access under an organiser-controlled account.
 
-Apply the schema files **once each, in this order**: `portal.sql` → `profiles.sql` → `teams.sql` → `judges.sql` → `s3-files.sql` → `score-precision.sql`. A project that already has the earlier captain-only team tables runs **`teams-upgrade.sql`** in the `teams.sql` slot instead — never both. The order is not cosmetic: later files add policies and replace guards created by earlier ones, and `s3-files.sql` must come last among the storage files because it removes the Storage policies that `teams.sql` and `judges.sql` create.
+Apply the schema files **once each, in this order**: `portal.sql` → `profiles.sql` → `teams.sql` → `admin.sql` → `judges.sql` → `s3-files.sql` → `score-precision.sql`. A project that already has the earlier captain-only team tables runs **`teams-upgrade.sql`** in the `teams.sql` slot instead — never both. The order is not cosmetic: later files add policies and replace guards created by earlier ones, and `s3-files.sql` must come last among the storage files because it removes the Storage policies that `teams.sql` and `judges.sql` create.
 
 For a **new, empty project**, review `supabase/schemas/portal.sql` and apply it once in the project's SQL editor. This is the desired schema/bootstrap source, not an idempotent migration. Do not paste it into an existing production database that already has these tables. For subsequent schema changes, use the Supabase CLI's current declarative-schema/migration workflow, review the generated SQL, and test before applying it.
 
@@ -59,6 +59,14 @@ Profile writes are the one place where the client writes rows directly (guarded 
 After `portal.sql` and `profiles.sql`, review and run **`supabase/schemas/teams.sql` once** on a fresh project, using the SQL Editor as the project owner. A project that already has the captain-only team tables — `portal_team_members` carrying a `display_name` column — runs **`supabase/schemas/teams-upgrade.sql` once** instead. Both files leave the same end state, and both are required before `judges.sql`.
 
 One file is not interchangeable with the other: `teams.sql` creates its tables outright, so running it over the older tables fails with `relation "portal_teams" already exists`, and running either file a second time fails the same way. Because membership now requires a profile, `teams-upgrade.sql` deletes membership rows whose account has no `portal_profiles` row, and any team left without members; those people re-register through the details step. Do not rerun `portal.sql` to upgrade. Subsequent changes should use reviewed declarative-schema diffs/migrations.
+
+### Enable organiser administration
+
+After `teams.sql`, review and run **`supabase/schemas/admin.sql` once**. It adds `portal_admin_actions` — one append-only row per organiser change — and the functions the staff app's Participants panel calls: one roster read that groups, filters and pages by team, plus writes that edit or remove a registration, create, rename and delete a team, move people between teams, hand a team to another member, and discard a draft entry.
+
+The roster read runs as the caller, so row-level security stays the boundary and a participant calling it sees only their own rows. Every write is a `SECURITY DEFINER` function that re-checks `portal_organizers` itself before touching anything, so the API layer is a convenience rather than the guard. A refused write carries its reason before the colon of its message (`submitted_entry: …`), which the API turns into a 404, 409 or 422.
+
+Organiser edits never change a submission's owner: an entry belongs to the participant who created it, by trigger and by its deck path. Renaming a team whose entry is submitted is allowed because judging reads the team's name from `portal_teams`; deleting that team, or handing it over, is refused.
 
 ### Enable judging comments
 
@@ -82,7 +90,7 @@ Then run **`supabase/schemas/upload-names.sql` once**. Uploads keep the file's o
 
 Run it only after the API is configured with its S3 buckets. Running it earlier leaves uploads with nowhere to go; running it later leaves two working file paths.
 
-The upgrade adds teams and membership, backfills one team for every existing submission owner, and preserves existing submission IDs, ownership, status, and file paths. Roster names come from each participant's own details, which the portal stores but does not verify. Team names are set on creation; leader transfer, renaming, removal by a leader, and team deletion are not implemented. Contact organisers to correct a locked roster or account issue. Team size/eligibility rules need confirmed event rules before enforcing limits.
+The upgrade adds teams and membership, backfills one team for every existing submission owner, and preserves existing submission IDs, ownership, status, and file paths. Roster names come from each participant's own details, which the portal stores but does not verify. Participants cannot rename a team, move its leader or delete it themselves; organisers do that from the staff app's Participants panel, which also records each change in `portal_admin_actions`. Team size is enforced when an entry is finalised and when an organiser adds a member, not by a database limit; eligibility rules still need confirmed event rules before enforcing more.
 
 1. Every participant signs in using their own Google/email account.
 2. The leader creates a team and chooses the problem statement it enters.

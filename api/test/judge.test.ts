@@ -164,6 +164,43 @@ test('judges score submitted projects, participants cannot', async (t) => {
       assert.equal(response.body.code, 'project_not_found')
     })
 
+    await t.test('an organiser reviews an entry with a score', async () => {
+      judge.organiserIds.add(OTHER_USER_ID)
+      try {
+        const response = await request(server)
+          .put('/v1/judge/reviews/submission-1')
+          .set(asOther)
+          .send({ body: 'Strong demo, thin on the cost model.', score: 9 })
+        assert.equal(response.status, 200)
+        assert.equal(
+          response.body.review.body,
+          'Strong demo, thin on the cost model.',
+        )
+        assert.equal(response.body.review.score, 9)
+
+        judge.teamLeader = OTHER_USER_ID
+        const ownTeam = await request(server)
+          .put('/v1/judge/reviews/submission-1')
+          .set(asOther)
+          .send({ body: 'Commenting on the entry my own team wrote.' })
+        assert.equal(ownTeam.status, 403)
+        assert.equal(ownTeam.body.code, 'own_team')
+        judge.teamLeader = null
+      } finally {
+        judge.organiserIds.delete(OTHER_USER_ID)
+        judge.reviewRows = judge.reviewRows.filter(
+          (row) => row.authorId !== OTHER_USER_ID,
+        )
+      }
+
+      const stranger = await request(server)
+        .put('/v1/judge/reviews/submission-1')
+        .set(asOther)
+        .send({ body: 'Not a member of staff.' })
+      assert.equal(stranger.status, 403)
+      assert.equal(stranger.body.code, 'not_allowed')
+    })
+
     await t.test(
       'participants never read another author notes, organisers read all',
       async () => {

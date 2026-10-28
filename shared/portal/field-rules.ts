@@ -36,15 +36,33 @@ export interface ProfileFields {
   consented: boolean
 }
 
-export function validateProfileFields(fields: ProfileFields): string[] {
-  const errors: string[] = [
+/** A problem with one named field, so a screen can mark the input it belongs to. */
+export interface FieldProblem {
+  field: string
+  message: string
+}
+
+/**
+ * The problems in the fields a participant types. Consent is not part of this, so an organiser
+ * correcting a registration is held to the same rules without re-recording a consent.
+ */
+export function profileFieldProblems(
+  fields: Omit<ProfileFields, 'consented'>,
+): FieldProblem[] {
+  const problems: FieldProblem[] = [
     ...lengthProblems(
+      'icName',
       'Full name as per IC/passport',
       fields.icName,
       profileRules.icName,
     ),
-    ...lengthProblems('University', fields.university, profileRules.university),
-    ...lengthProblems('Course', fields.course, profileRules.course),
+    ...lengthProblems(
+      'university',
+      'University',
+      fields.university,
+      profileRules.university,
+    ),
+    ...lengthProblems('course', 'Course', fields.course, profileRules.course),
   ]
 
   const studyYear = Number(fields.studyYear.trim())
@@ -53,19 +71,53 @@ export function validateProfileFields(fields: ProfileFields): string[] {
     studyYear < profileRules.studyYear.min ||
     studyYear > profileRules.studyYear.max
   )
-    errors.push(
-      `Year of study must be a whole number from ${profileRules.studyYear.min} to ${profileRules.studyYear.max}.`,
-    )
+    problems.push({
+      field: 'studyYear',
+      message: `Year of study must be a whole number from ${profileRules.studyYear.min} to ${profileRules.studyYear.max}.`,
+    })
 
   if (!profileRules.whatsapp.pattern.test(fields.whatsapp.trim()))
-    errors.push(
-      `WhatsApp number must be in international format, for example ${profileRules.whatsapp.example}.`,
-    )
+    problems.push({
+      field: 'whatsapp',
+      message: `WhatsApp number must be in international format, for example ${profileRules.whatsapp.example}.`,
+    })
 
+  return problems
+}
+
+export function validateProfileFields(fields: ProfileFields): string[] {
+  const problems = profileFieldProblems(fields)
   if (!fields.consented)
-    errors.push('Confirm that you agree to the data privacy notice.')
+    problems.push({
+      field: 'consented',
+      message: 'Confirm that you agree to the data privacy notice.',
+    })
+  return problems.map((problem) => problem.message)
+}
 
-  return errors
+export const teamRules = {
+  name: { minLength: 2, maxLength: 80 },
+} as const
+
+export interface TeamFields {
+  name: string
+  trackId: string
+}
+
+/** Problems that stop a team being created or renamed; the database checks the same bounds. */
+export function teamProblems(fields: TeamFields): FieldProblem[] {
+  const problems = lengthProblems(
+    'name',
+    'Team name',
+    fields.name,
+    teamRules.name,
+  )
+  if (!isProblemStatementId(fields.trackId))
+    problems.push({
+      field: 'trackId',
+      message: 'Choose one of the listed challenges.',
+    })
+  return problems
 }
 
 /**
@@ -79,15 +131,26 @@ export function resumeProblems(resumePath: string | null): string[] {
 }
 
 function lengthProblems(
+  field: string,
   label: string,
   value: string,
   rule: { minLength: number; maxLength: number },
-): string[] {
+): FieldProblem[] {
   const trimmed = value.trim()
   if (trimmed.length < rule.minLength)
-    return [`${label} must be at least ${rule.minLength} characters.`]
+    return [
+      {
+        field,
+        message: `${label} must be at least ${rule.minLength} characters.`,
+      },
+    ]
   if (trimmed.length > rule.maxLength)
-    return [`${label} must be ${rule.maxLength} characters or fewer.`]
+    return [
+      {
+        field,
+        message: `${label} must be ${rule.maxLength} characters or fewer.`,
+      },
+    ]
   return []
 }
 

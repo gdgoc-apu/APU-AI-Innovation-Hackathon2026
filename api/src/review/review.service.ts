@@ -1,12 +1,30 @@
 import {
   ForbiddenException,
+  HttpException,
   Inject,
   Injectable,
   UnprocessableEntityException,
 } from '@nestjs/common'
-import type { SubmissionStatus } from '../../../shared/portal/field-rules'
+import {
+  profileFieldProblems,
+  teamProblems,
+  teamSize,
+  type FieldProblem,
+  type SubmissionStatus,
+} from '../../../shared/portal/field-rules'
 import { asObject } from '../http/body'
 import { guardStore, unavailable } from '../http/store-guard'
+import {
+  ParticipantsRefusal,
+  type NewTeam,
+  type ParticipantFields,
+  type ParticipantsFailureKind,
+  type TeamFields,
+} from './participants'
+import {
+  PARTICIPANTS_STORE,
+  type ParticipantsStore,
+} from './participants-store'
 import {
   REVIEW_STORE,
   ReviewStoreError,
@@ -15,10 +33,17 @@ import {
 
 const DEFAULT_LIMIT = 25
 const MAX_LIMIT = 100
+const PARTICIPANTS_PAGE_SIZE = 10
+const MAX_PARTICIPANTS_PAGE_SIZE = 25
+const MAX_SEARCH_LENGTH = 80
 
 @Injectable()
 export class ReviewService {
-  constructor(@Inject(REVIEW_STORE) private readonly store: ReviewStore) {}
+  constructor(
+    @Inject(REVIEW_STORE) private readonly store: ReviewStore,
+    @Inject(PARTICIPANTS_STORE)
+    private readonly participants: ParticipantsStore,
+  ) {}
 
   async entries(token: string, userId: string, query: Record<string, unknown>) {
     const status = readStatus(query.status)
@@ -56,6 +81,126 @@ export class ReviewService {
     )
   }
 
+  async roster(token: string, userId: string, query: Record<string, unknown>) {
+    const search =
+      typeof query.query === 'string'
+        ? query.query.trim().slice(0, MAX_SEARCH_LENGTH)
+        : ''
+    const limit = readNumber(
+      query.limit,
+      PARTICIPANTS_PAGE_SIZE,
+      1,
+      MAX_PARTICIPANTS_PAGE_SIZE,
+    )
+    const page = readNumber(query.page, 0, 0, Number.MAX_SAFE_INTEGER)
+    return this.guardParticipants(() =>
+      this.participants.roster(token, userId, {
+        query: search,
+        limit,
+        offset: page * limit,
+      }),
+    )
+  }
+
+  async updateParticipant(
+    token: string,
+    userId: string,
+    participantId: string,
+    body: unknown,
+  ) {
+    return this.guardParticipants(async () => {
+      await this.participants.updateProfile(
+        token,
+        userId,
+        participantId,
+        readParticipant(body),
+      )
+    })
+  }
+
+  async deleteParticipant(
+    token: string,
+    userId: string,
+    participantId: string,
+  ) {
+    return this.guardParticipants(() =>
+      this.participants.deleteProfile(token, userId, participantId),
+    )
+  }
+
+  async createTeam(token: string, userId: string, body: unknown) {
+    return this.guardParticipants(async () => {
+      await this.participants.createTeam(token, userId, readNewTeam(body))
+    })
+  }
+
+  async updateTeam(
+    token: string,
+    userId: string,
+    teamId: string,
+    body: unknown,
+  ) {
+    return this.guardParticipants(async () => {
+      await this.participants.updateTeam(token, userId, teamId, readTeam(body))
+    })
+  }
+
+  async deleteTeam(token: string, userId: string, teamId: string) {
+    return this.guardParticipants(() =>
+      this.participants.deleteTeam(token, userId, teamId),
+    )
+  }
+
+  async setTeamLeader(
+    token: string,
+    userId: string,
+    teamId: string,
+    body: unknown,
+  ) {
+    return this.guardParticipants(async () => {
+      await this.participants.setTeamLeader(
+        token,
+        userId,
+        teamId,
+        readParticipantId(body),
+      )
+    })
+  }
+
+  async discardEntry(token: string, userId: string, teamId: string) {
+    return this.guardParticipants(() =>
+      this.participants.discardEntry(token, userId, teamId),
+    )
+  }
+
+  async addTeamMember(
+    token: string,
+    userId: string,
+    teamId: string,
+    participantId: string,
+  ) {
+    return this.guardParticipants(() =>
+      this.participants.setMemberTeam(
+        token,
+        userId,
+        teamId,
+        participantId,
+        teamSize.max,
+      ),
+    )
+  }
+
+  async removeTeamMember(
+    token: string,
+    userId: string,
+    teamId: string,
+    participantId: string,
+  ) {
+    return this.guardParticipants(() =>
+      this.participants.removeMember(token, userId, teamId, participantId),
+    )
+  }
+
   private readonly guard = guardStore(
     (error): error is ReviewStoreError => error instanceof ReviewStoreError,
     (error) =>
@@ -65,6 +210,12 @@ export class ReviewService {
             message: error.message,
           })
         : unavailable(error.message),
+  )
+
+  private readonly guardParticipants = guardStore(
+    (error): error is ParticipantsRefusal =>
+      error instanceof ParticipantsRefusal,
+    toHttp,
   )
 }
 
@@ -89,4 +240,87 @@ function readDeadline(value: unknown): string | null | undefined {
   const stamp = new Date(value)
   if (Number.isNaN(stamp.getTime())) return undefined
   return stamp.toISOString()
+}
+
+const REFUSAL_STATUS: Record<ParticipantsFailureKind, number> = {
+  not_organizer: 403,
+  unavailable: 503,
+  invalid: 422,
+  refused: 409,
+  not_found: 404,
+}
+
+/** One mapping for every organiser refusal, so a new code cannot pick its own status. */
+function toHttp(refusal: ParticipantsRefusal): HttpException {
+  const body: Record<string, unknown> = {
+    code: refusal.code,
+    message: refusal.message,
+  }
+  if (refusal.problems.length > 0) body.problems = refusal.problems
+  return new HttpException(body, REFUSAL_STATUS[refusal.kind])
+}
+
+function invalid(
+  code: string,
+  problems: readonly FieldProblem[],
+): ParticipantsRefusal {
+  return new ParticipantsRefusal(
+    'invalid',
+    code,
+    problems[0]?.message ?? 'Check the details you entered.',
+    problems,
+  )
+}
+
+function readText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  return ''
+}
+
+function readParticipant(body: unknown): ParticipantFields {
+  const value = asObject(body)
+  const fields = {
+    icName: readText(value.icName),
+    university: readText(value.university),
+    course: readText(value.course),
+    studyYear: readText(value.studyYear),
+    whatsapp: readText(value.whatsapp),
+  }
+  const problems = profileFieldProblems(fields)
+  if (problems.length > 0) throw invalid('invalid_participant', problems)
+  return { ...fields, studyYear: Number(fields.studyYear.trim()) }
+}
+
+function readTeam(body: unknown): TeamFields {
+  const value = asObject(body)
+  const fields = {
+    name: readText(value.name),
+    trackId: readText(value.trackId),
+  }
+  const problems = teamProblems(fields)
+  if (problems.length > 0) throw invalid('invalid_team', problems)
+  return { name: fields.name.trim(), trackId: fields.trackId }
+}
+
+function readNewTeam(body: unknown): NewTeam {
+  const team = readTeam(body)
+  const leaderId = readText(asObject(body).leaderId)
+  if (leaderId === '')
+    throw invalid('invalid_team', [
+      {
+        field: 'leaderId',
+        message: 'Choose the participant who leads this team.',
+      },
+    ])
+  return { ...team, leaderId }
+}
+
+function readParticipantId(body: unknown): string {
+  const participantId = readText(asObject(body).userId)
+  if (participantId === '')
+    throw invalid('invalid_participant', [
+      { field: 'userId', message: 'Choose a participant.' },
+    ])
+  return participantId
 }

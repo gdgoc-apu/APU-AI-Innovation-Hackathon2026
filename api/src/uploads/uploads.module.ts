@@ -13,5 +13,6 @@ import { UploadsService } from './uploads.service'
     { provide: STORAGE, useClass: S3Storage },
     { provide: FILE_ACCESS, useClass: SupabaseFileAccess },
   ],
+  exports: [STORAGE],
 })
 export class UploadsModule {}

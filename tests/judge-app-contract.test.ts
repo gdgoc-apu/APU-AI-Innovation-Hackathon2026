@@ -36,6 +36,13 @@ type Contract = {
     entries: string
     registrations: string
     window: string
+    participants: string
+    participant: (id: string) => string
+    teams: string
+    team: (id: string) => string
+    teamLeader: (id: string) => string
+    teamEntry: (id: string) => string
+    teamMember: (teamId: string, userId: string) => string
   }
 }
 
@@ -166,6 +173,16 @@ test('the staff app calls the review and role routes the API serves', async (t) 
   for (const [method, path] of [
     ['Get', 'entries'],
     ['Get', 'registrations'],
+    ['Get', 'participants'],
+    ['Patch', 'participants/:userId'],
+    ['Delete', 'participants/:userId'],
+    ['Post', 'teams'],
+    ['Patch', 'teams/:teamId'],
+    ['Delete', 'teams/:teamId'],
+    ['Put', 'teams/:teamId/leader'],
+    ['Delete', 'teams/:teamId/entry'],
+    ['Put', 'teams/:teamId/members/:userId'],
+    ['Delete', 'teams/:teamId/members/:userId'],
     ['Get', 'window'],
     ['Put', 'window'],
   ] as const)
@@ -188,6 +205,51 @@ test('the staff app calls the review and role routes the API serves', async (t) 
     REVIEW_ROUTES.window,
     `${base}/window`,
     `the staff app asks for ${REVIEW_ROUTES.window} but the API serves ${base}/window`,
+  )
+  assert.equal(
+    REVIEW_ROUTES.participants,
+    `${base}/participants`,
+    `the staff app asks for ${REVIEW_ROUTES.participants} but the API serves ${base}/participants`,
+  )
+  assert.equal(
+    REVIEW_ROUTES.participant('entry-1'),
+    `${base}/participants/entry-1`,
+    'the staff app builds a different participant path than the API serves',
+  )
+  assert.equal(
+    REVIEW_ROUTES.teams,
+    `${base}/teams`,
+    `the staff app asks for ${REVIEW_ROUTES.teams} but the API serves ${base}/teams`,
+  )
+  assert.equal(
+    REVIEW_ROUTES.team('team-1'),
+    `${base}/teams/team-1`,
+    'the staff app builds a different team path than the API serves',
+  )
+  assert.equal(
+    REVIEW_ROUTES.teamLeader('team-1'),
+    `${base}/teams/team-1/leader`,
+    'the staff app builds a different leader path than the API serves',
+  )
+  assert.equal(
+    REVIEW_ROUTES.teamEntry('team-1'),
+    `${base}/teams/team-1/entry`,
+    'the staff app builds a different entry path than the API serves',
+  )
+  assert.equal(
+    REVIEW_ROUTES.teamMember('team-1', 'user-1'),
+    `${base}/teams/team-1/members/user-1`,
+    'the staff app builds a different member path than the API serves',
+  )
+
+  const participants = await contract()
+  const service = read('api/src/review/review.service.ts')
+  const cap = /MAX_PARTICIPANTS_PAGE_SIZE = (\d+)/.exec(service)
+  assert.ok(cap, 'review.service.ts no longer declares a participants page cap')
+  assert.ok(
+    participants.PARTICIPANTS_PAGE_SIZE >= 1 &&
+      participants.PARTICIPANTS_PAGE_SIZE <= Number(cap[1]),
+    `the staff app asks for ${participants.PARTICIPANTS_PAGE_SIZE} groups per page, outside the API's 1-${cap[1]}`,
   )
 
   const account = read('api/src/account/account.controller.ts')
@@ -230,4 +292,20 @@ test('the client base URL and the API version prefix still meet', () => {
     !/['"`]\/v1\//.test(client),
     'http.ts added a /v1 to a path again; the configured base already carries it',
   )
+})
+
+test('the staff app names the challenges the portal defines', async (t) => {
+  if (!existsSync(contractFile)) return t.skip(missing[0])
+  const { PROBLEM_STATEMENTS } = await contract()
+  const rules = read('shared/portal/field-rules.ts')
+  for (const statement of PROBLEM_STATEMENTS) {
+    assert.ok(
+      rules.includes(`id: '${statement.id}'`),
+      `the portal no longer defines the ${statement.id} challenge`,
+    )
+    assert.ok(
+      rules.includes(statement.title),
+      `the portal renamed the ${statement.id} challenge, so the staff app shows a stale title`,
+    )
+  }
 })

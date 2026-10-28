@@ -39,7 +39,8 @@ services:
     ports:
       - '127.0.0.1:3000:3000'
     environment:
-      FRONTEND_ORIGIN: http://localhost:4321
+      # Both dev frontends: the Astro site (4321) and the judge portal (5173).
+      FRONTEND_ORIGIN: http://localhost:4321,http://localhost:5173
       # tsc --watch polls instead of relying on file events from the bind mount.
       TSC_WATCHFILE: DynamicPriorityPolling
       TSC_WATCHDIRECTORY: DynamicPriorityPolling
