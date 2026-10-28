@@ -40,6 +40,34 @@ const timelineScript = `(() => {
   const root = document.getElementById('timeline')
   const track = root && root.querySelector('[data-track]')
   if (!track) return
+  const hint = root.querySelector('[data-timeline-hint]')
+  const dots = root.querySelectorAll('[data-timeline-dots] [data-dot]')
+  const items = () => root.querySelectorAll('[data-milestone]')
+  const syncDots = () => {
+    const list = items()
+    const centers = []
+    list.forEach((el) => {
+      centers.push(el.offsetLeft + el.offsetWidth / 2)
+    })
+    const mid = track.scrollLeft + track.clientWidth / 2
+    // mirrors nearestMilestoneIndex(mid, centers)
+    let best = 0
+    let bestDist = Infinity
+    for (let i = 0; i < centers.length; i++) {
+      const d = Math.abs(centers[i] - mid)
+      if (d < bestDist) {
+        bestDist = d
+        best = i
+      }
+    }
+    dots.forEach((dot, i) => {
+      if (i === best) dot.setAttribute('data-active', '')
+      else dot.removeAttribute('data-active')
+    })
+  }
+  const hideHint = () => {
+    if (hint) hint.hidden = true
+  }
   // Scroll travel: on desktop, pin the stage while the page scrolls past a
   // runway as tall as the hidden overflow, then map that travel onto the track.
   const runway = root.querySelector('[data-runway]')
@@ -67,6 +95,7 @@ const timelineScript = `(() => {
         'data-at-end',
         track.scrollLeft + track.clientWidth >= track.scrollWidth - 2,
       )
+      syncDots()
       return
     }
     offset = header ? header.offsetHeight : 0
@@ -99,14 +128,18 @@ const timelineScript = `(() => {
   track.addEventListener(
     'scroll',
     () => {
-      if (pinActive) return
-      track.toggleAttribute(
-        'data-at-end',
-        track.scrollLeft + track.clientWidth >= track.scrollWidth - 2,
-      )
+      hideHint()
+      if (!pinActive) {
+        track.toggleAttribute(
+          'data-at-end',
+          track.scrollLeft + track.clientWidth >= track.scrollWidth - 2,
+        )
+        syncDots()
+      }
     },
     { passive: true },
   )
+  track.addEventListener('pointerdown', hideHint, { passive: true })
   addEventListener('resize', scheduleLayout)
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(scheduleLayout).observe(track)
@@ -235,6 +268,25 @@ export function Timeline({ hideTitle = false }: { hideTitle?: boolean }) {
               )
             })}
           </ol>
+          <p
+            data-timeline-hint
+            className="mt-2 px-6 text-center text-sm text-ink/55 md:hidden"
+          >
+            Swipe for dates
+          </p>
+          <div
+            data-timeline-dots
+            className="mt-3 flex justify-center gap-2 px-6 md:hidden"
+            aria-hidden="true"
+          >
+            {milestones.map((item) => (
+              <span
+                key={item.id}
+                data-dot
+                className="size-2 rounded-full bg-ink/20 data-[active]:bg-ink"
+              />
+            ))}
+          </div>
         </div>
       </div>
       <script dangerouslySetInnerHTML={{ __html: timelineScript }} />
