@@ -40,17 +40,44 @@ const timelineScript = `(() => {
   const root = document.getElementById('timeline')
   const track = root && root.querySelector('[data-track]')
   if (!track) return
-  // Scroll travel: pin the stage while the page scrolls past a runway as tall
-  // as the hidden overflow, and map that vertical distance onto the track.
-  // Runs on every viewport — including large screens — so vertical scroll
-  // advances the timeline before the next section, same as on mobile.
+  const hint = root.querySelector('[data-timeline-hint]')
+  const dots = root.querySelectorAll('[data-timeline-dots] [data-dot]')
+  const items = () => root.querySelectorAll('[data-milestone]')
+  const syncDots = () => {
+    const list = items()
+    const centers = []
+    list.forEach((el) => {
+      centers.push(el.offsetLeft + el.offsetWidth / 2)
+    })
+    const mid = track.scrollLeft + track.clientWidth / 2
+    // mirrors nearestMilestoneIndex(mid, centers)
+    let best = 0
+    let bestDist = Infinity
+    for (let i = 0; i < centers.length; i++) {
+      const d = Math.abs(centers[i] - mid)
+      if (d < bestDist) {
+        bestDist = d
+        best = i
+      }
+    }
+    dots.forEach((dot, i) => {
+      if (i === best) dot.setAttribute('data-active', '')
+      else dot.removeAttribute('data-active')
+    })
+  }
+  const hideHint = () => {
+    if (hint) hint.hidden = true
+  }
+  // Scroll travel: on desktop, pin the stage while the page scrolls past a
+  // runway as tall as the hidden overflow, then map that travel onto the track.
   const runway = root.querySelector('[data-runway]')
   const stage = root.querySelector('[data-stage]')
   const header = document.querySelector('header')
   let max = 0
   let offset = 0
+  let pinActive = false
   const update = () => {
-    if (max <= 0) return
+    if (!pinActive || max <= 0) return
     const p = Math.min(1, Math.max(0, (offset - runway.getBoundingClientRect().top) / max))
     track.scrollLeft = p * max
     track.toggleAttribute('data-at-end', p > 0.995)
@@ -59,7 +86,18 @@ const timelineScript = `(() => {
     Object.assign(stage.style, { position: '', top: '', minHeight: '' })
     Object.assign(track.style, { overflowX: '', scrollSnapType: '' })
     runway.style.height = ''
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    pinActive = false
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const desktop = matchMedia('(min-width: 768px)').matches
+    // mirrors shouldPinTimeline()
+    if (!desktop || reduceMotion) {
+      track.toggleAttribute(
+        'data-at-end',
+        track.scrollLeft + track.clientWidth >= track.scrollWidth - 2,
+      )
+      syncDots()
+      return
+    }
     offset = header ? header.offsetHeight : 0
     // Force a reflow so scrollWidth reflects the full milestone row.
     void track.offsetWidth
@@ -73,6 +111,7 @@ const timelineScript = `(() => {
     })
     Object.assign(track.style, { overflowX: 'hidden', scrollSnapType: 'none' })
     runway.style.height = stage.offsetHeight + max + 'px'
+    pinActive = true
     update()
   }
   let queued = false
@@ -86,6 +125,21 @@ const timelineScript = `(() => {
     queued = true
     requestAnimationFrame(() => ((queued = false), update()))
   }, { passive: true })
+  track.addEventListener(
+    'scroll',
+    () => {
+      hideHint()
+      if (!pinActive) {
+        track.toggleAttribute(
+          'data-at-end',
+          track.scrollLeft + track.clientWidth >= track.scrollWidth - 2,
+        )
+        syncDots()
+      }
+    },
+    { passive: true },
+  )
+  track.addEventListener('pointerdown', hideHint, { passive: true })
   addEventListener('resize', scheduleLayout)
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(scheduleLayout).observe(track)
@@ -121,8 +175,8 @@ export function Timeline({ hideTitle = false }: { hideTitle?: boolean }) {
           <ol
             data-track
             tabIndex={0}
-            aria-label="Hackathon timeline, scroll sideways for more dates"
-            className={`grid snap-x snap-mandatory auto-cols-[16.5rem] grid-flow-col grid-rows-[auto_2.5rem_auto] gap-x-(--gap) overflow-x-auto overscroll-x-contain pt-3 pb-6 [--gap:3rem] [mask-image:linear-gradient(to_right,transparent,black_2rem,black_calc(100%-5rem),transparent)] [scrollbar-width:none] focus-visible:outline-offset-[-2px] data-[at-end]:[mask-image:linear-gradient(to_right,transparent,black_2rem)] sm:auto-cols-[18rem] md:[--gap:5rem] [&::-webkit-scrollbar]:hidden ${gutter}`}
+            aria-label="Hackathon timeline, swipe sideways for more dates"
+            className={`grid snap-x snap-mandatory auto-cols-[min(17rem,78vw)] grid-flow-col grid-rows-[auto_2.5rem_auto] gap-x-(--gap) overflow-x-auto overscroll-x-contain pt-3 pb-6 [--gap:3rem] [mask-image:linear-gradient(to_right,transparent,black_2rem,black_calc(100%-5rem),transparent)] [scrollbar-width:none] focus-visible:outline-offset-[-2px] data-[at-end]:[mask-image:linear-gradient(to_right,transparent,black_2rem)] sm:auto-cols-[18rem] md:[--gap:5rem] [&::-webkit-scrollbar]:hidden ${gutter}`}
           >
             {milestones.map((item, index) => {
               const tone = tones[item.category]
@@ -214,6 +268,25 @@ export function Timeline({ hideTitle = false }: { hideTitle?: boolean }) {
               )
             })}
           </ol>
+          <p
+            data-timeline-hint
+            className="mt-2 px-6 text-center text-sm text-ink/55 md:hidden"
+          >
+            Swipe for dates
+          </p>
+          <div
+            data-timeline-dots
+            className="mt-3 flex justify-center gap-2 px-6 md:hidden"
+            aria-hidden="true"
+          >
+            {milestones.map((item) => (
+              <span
+                key={item.id}
+                data-dot
+                className="size-2 rounded-full bg-ink/20 data-[active]:bg-ink"
+              />
+            ))}
+          </div>
         </div>
       </div>
       <script dangerouslySetInnerHTML={{ __html: timelineScript }} />
