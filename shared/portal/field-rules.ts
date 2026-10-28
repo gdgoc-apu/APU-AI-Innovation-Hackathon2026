@@ -289,6 +289,22 @@ export const emptySubmissionDraft: SubmissionDraftFields = {
   demo_url: '',
 }
 
+/** Hosts a team may submit its code from. */
+export const repositoryHosts = [
+  'github.com',
+  'www.github.com',
+  'gitlab.com',
+  'www.gitlab.com',
+  'bitbucket.org',
+  'www.bitbucket.org',
+] as const
+
+export function isRepositoryUrl(value: string): boolean {
+  if (!isHttpsUrl(value)) return false
+  const host = new URL(value).hostname.toLowerCase()
+  return (repositoryHosts as readonly string[]).includes(host)
+}
+
 export function isHttpsUrl(value: string): boolean {
   try {
     const url = new URL(value)
@@ -320,10 +336,10 @@ export function validateSubmissionDraft(
   for (const field of ['repository_url'] as const) {
     if (
       draft[field] &&
-      (!isHttpsUrl(draft[field]) || draft[field].length > 500)
+      (!isRepositoryUrl(draft[field]) || draft[field].length > 500)
     )
       errors.push(
-        `Repository must be an HTTPS URL of at most 500 characters, without login credentials.`,
+        `Repository must be an HTTPS link to GitHub, GitLab or Bitbucket, of at most 500 characters, without login credentials.`,
       )
   }
   if (
