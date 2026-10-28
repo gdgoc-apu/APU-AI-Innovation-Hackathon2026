@@ -135,10 +135,16 @@ export function Prizes() {
           </li>
         ))}
       </ol>
+      <p
+        data-reveal-item
+        className="prize-honours__label text-sm font-medium tracking-wide text-ink/60 uppercase"
+      >
+        Consolation prizes
+      </p>
       <ol
         start={4}
         className="prize-honours"
-        aria-label="Fourth and fifth place cash prizes"
+        aria-label="Consolation prizes: fourth and fifth place"
       >
         {prizes.slice(3).map((award, index) => (
           <li

@@ -199,11 +199,11 @@ export const timelinePhases: readonly TimelinePhase[] = [
   },
 ]
 export const prizes = [
-  { place: '1st Place', amount: 2500 },
-  { place: '2nd Place', amount: 1500 },
-  { place: '3rd Place', amount: 1000 },
-  { place: '4th Place', amount: 600 },
-  { place: '5th Place', amount: 400 },
+  { place: '1st Place', amount: 2000 },
+  { place: '2nd Place', amount: 1000 },
+  { place: '3rd Place', amount: 700 },
+  { place: '4th Place', amount: 150 },
+  { place: '5th Place', amount: 150 },
 ] as const
 
 export const prizePool = prizes.reduce(

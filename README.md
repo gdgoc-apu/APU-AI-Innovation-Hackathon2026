@@ -56,7 +56,7 @@ Shared navigation, metadata, favicon links, and the footer live in `src/layouts/
 
 ## Event content
 
-Edit `src/features/hackathon/content.ts` for the name, date, venue, tracks, timeline, FAQs, prizes, and registration state. The RM6,000 prize pool is the sum of the five award amounts in that file.
+Edit `src/features/hackathon/content.ts` for the name, date, venue, tracks, timeline, FAQs, prizes, and registration state. The RM4,000 prize pool is the sum of the five award amounts in that file.
 
 Published milestones:
 
