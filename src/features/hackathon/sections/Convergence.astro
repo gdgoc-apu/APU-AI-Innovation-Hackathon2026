@@ -237,21 +237,34 @@ import { container } from '../../../components/ui/styles'
     .convergence-stage {
       min-height: auto;
       padding-top: 40px;
+      grid-template-columns: minmax(0, 1fr);
     }
     .convergence-art {
       margin: 24px auto;
+      overflow: visible;
+      width: min(100%, 960px);
+      padding-inline: 8px;
+      box-sizing: border-box;
+    }
+    svg {
+      overflow: visible;
     }
     .convergence-labels {
-      gap: 12px;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      text-align: left;
+      max-width: 28rem;
+      margin-inline: auto;
     }
     .convergence-labels span {
-      font-size: 19px;
+      font-size: 20px;
     }
     .convergence-labels p {
-      font-size: 12px;
+      font-size: 13px;
     }
     .convergence-progress {
-      display: none;
+      display: block;
+      margin-top: 24px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
