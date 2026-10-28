@@ -40,17 +40,16 @@ const timelineScript = `(() => {
   const root = document.getElementById('timeline')
   const track = root && root.querySelector('[data-track]')
   if (!track) return
-  // Scroll travel: pin the stage while the page scrolls past a runway as tall
-  // as the hidden overflow, and map that vertical distance onto the track.
-  // Runs on every viewport — including large screens — so vertical scroll
-  // advances the timeline before the next section, same as on mobile.
+  // Scroll travel: on desktop, pin the stage while the page scrolls past a
+  // runway as tall as the hidden overflow, then map that travel onto the track.
   const runway = root.querySelector('[data-runway]')
   const stage = root.querySelector('[data-stage]')
   const header = document.querySelector('header')
   let max = 0
   let offset = 0
+  let pinActive = false
   const update = () => {
-    if (max <= 0) return
+    if (!pinActive || max <= 0) return
     const p = Math.min(1, Math.max(0, (offset - runway.getBoundingClientRect().top) / max))
     track.scrollLeft = p * max
     track.toggleAttribute('data-at-end', p > 0.995)
@@ -59,7 +58,17 @@ const timelineScript = `(() => {
     Object.assign(stage.style, { position: '', top: '', minHeight: '' })
     Object.assign(track.style, { overflowX: '', scrollSnapType: '' })
     runway.style.height = ''
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    pinActive = false
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const desktop = matchMedia('(min-width: 768px)').matches
+    // mirrors shouldPinTimeline()
+    if (!desktop || reduceMotion) {
+      track.toggleAttribute(
+        'data-at-end',
+        track.scrollLeft + track.clientWidth >= track.scrollWidth - 2,
+      )
+      return
+    }
     offset = header ? header.offsetHeight : 0
     // Force a reflow so scrollWidth reflects the full milestone row.
     void track.offsetWidth
@@ -73,6 +82,7 @@ const timelineScript = `(() => {
     })
     Object.assign(track.style, { overflowX: 'hidden', scrollSnapType: 'none' })
     runway.style.height = stage.offsetHeight + max + 'px'
+    pinActive = true
     update()
   }
   let queued = false
@@ -86,6 +96,17 @@ const timelineScript = `(() => {
     queued = true
     requestAnimationFrame(() => ((queued = false), update()))
   }, { passive: true })
+  track.addEventListener(
+    'scroll',
+    () => {
+      if (pinActive) return
+      track.toggleAttribute(
+        'data-at-end',
+        track.scrollLeft + track.clientWidth >= track.scrollWidth - 2,
+      )
+    },
+    { passive: true },
+  )
   addEventListener('resize', scheduleLayout)
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(scheduleLayout).observe(track)
@@ -121,8 +142,8 @@ export function Timeline({ hideTitle = false }: { hideTitle?: boolean }) {
           <ol
             data-track
             tabIndex={0}
-            aria-label="Hackathon timeline, scroll sideways for more dates"
-            className={`grid snap-x snap-mandatory auto-cols-[16.5rem] grid-flow-col grid-rows-[auto_2.5rem_auto] gap-x-(--gap) overflow-x-auto overscroll-x-contain pt-3 pb-6 [--gap:3rem] [mask-image:linear-gradient(to_right,transparent,black_2rem,black_calc(100%-5rem),transparent)] [scrollbar-width:none] focus-visible:outline-offset-[-2px] data-[at-end]:[mask-image:linear-gradient(to_right,transparent,black_2rem)] sm:auto-cols-[18rem] md:[--gap:5rem] [&::-webkit-scrollbar]:hidden ${gutter}`}
+            aria-label="Hackathon timeline, swipe sideways for more dates"
+            className={`grid snap-x snap-mandatory auto-cols-[min(17rem,78vw)] grid-flow-col grid-rows-[auto_2.5rem_auto] gap-x-(--gap) overflow-x-auto overscroll-x-contain pt-3 pb-6 [--gap:3rem] [mask-image:linear-gradient(to_right,transparent,black_2rem,black_calc(100%-5rem),transparent)] [scrollbar-width:none] focus-visible:outline-offset-[-2px] data-[at-end]:[mask-image:linear-gradient(to_right,transparent,black_2rem)] sm:auto-cols-[18rem] md:[--gap:5rem] [&::-webkit-scrollbar]:hidden ${gutter}`}
           >
             {milestones.map((item, index) => {
               const tone = tones[item.category]
