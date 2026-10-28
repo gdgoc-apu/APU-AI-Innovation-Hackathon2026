@@ -1,10 +1,10 @@
 # PROD (VPS, tenant cindy). Merged on top of docker-compose.yml.
-# On the VPS put this in ~/apu-hackathon/.env so a plain `docker compose` always means prod:
+# CD uploads docker-compose.yml and this file to ~/apu-hackathon (never docker-compose.override.yml)
+# and writes this line into the VPS .env so a plain `docker compose` always means prod:
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
-# Only copy docker-compose.yml and this file to the VPS (never docker-compose.override.yml).
 #
 # .env on the VPS is hand-maintained (the API's values, see .env.example); CD only rewrites
-# its TAG= line. Changing an API value needs only `docker compose up -d`, not a rebuild.
+# its TAG= and COMPOSE_FILE= lines. Changing an API value needs only `docker compose up -d`, not a rebuild.
 # The frontend's PUBLIC_* values are baked into the static bundle at CI build time instead
 # (PUBLIC_PORTAL_API_URL=/v1).
 #

@@ -28,11 +28,14 @@ jobs:
       SSH: ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes ${{ vars.VPS_USER }}@${{ vars.VPS_HOST }}
       SCP: scp -i ~/.ssh/id_deploy -o IdentitiesOnly=yes
     steps:
-      # compose.yaml is shipped from the repo so compose changes deploy with the images.
+      # The base + prod compose files are shipped from the repo so compose changes deploy with the images.
+      # docker-compose.override.yml is dev-only and must never reach the VPS.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          sparse-checkout: compose.yaml
+          sparse-checkout: |
+            docker-compose.yml
+            docker-compose.prod.yml
           sparse-checkout-cone-mode: false
 
       - name: Download built images
@@ -54,12 +57,14 @@ jobs:
         if: github.event_name == 'workflow_run'
         run: $SSH 'gunzip | docker load' < images.tar.gz
 
-      - name: Upload compose file
+      - name: Upload compose files
         run: |
           $SSH "mkdir -p ~/$APP_DIR"
-          $SCP compose.yaml ${{ vars.VPS_USER }}@${{ vars.VPS_HOST }}:~/$APP_DIR/compose.yaml
+          $SCP docker-compose.yml docker-compose.prod.yml ${{ vars.VPS_USER }}@${{ vars.VPS_HOST }}:~/$APP_DIR/
 
-      # .env holds the hand-entered API values, so only the TAG= line is replaced, never the file.
+      # .env holds the hand-entered API values, so only the TAG= and COMPOSE_FILE= lines are
+      # replaced, never the file. COMPOSE_FILE makes a plain `docker compose` on the VPS mean prod
+      # and stops compose from auto-loading any stray docker-compose.override.yml.
       - name: Start stack
         run: |
-          $SSH "cd ~/$APP_DIR && touch .env && sed -i '/^TAG=/d' .env && echo TAG=$TAG >> .env && docker compose up -d --remove-orphans && docker image prune -f"
+          $SSH "cd ~/$APP_DIR && touch .env && sed -i '/^TAG=/d;/^COMPOSE_FILE=/d' .env && echo TAG=$TAG >> .env && echo COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml >> .env && docker compose up -d --remove-orphans && docker image prune -f"

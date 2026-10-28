@@ -15,7 +15,8 @@ on:
       - 'package-lock.json'
       - 'Dockerfile'
       - '.dockerignore'
-      - 'compose.yaml'
+      - 'docker-compose.yml'
+      - 'docker-compose.prod.yml'
       - '.github/workflows/ci.yml'
   workflow_dispatch:
 
