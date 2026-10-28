@@ -14,7 +14,7 @@ export function Tracks() {
       >
         Pick a challenge that fits your idea. Teams can explore any track.
       </p>
-      <div className="grid gap-5 md:grid-cols-3 md:gap-6">
+      <div className="grid items-start gap-5 md:-mb-16 md:auto-rows-[minmax(34rem,auto)] md:grid-cols-3 md:gap-6">
         {tracks.map((track) => (
           <article
             data-reveal-item
