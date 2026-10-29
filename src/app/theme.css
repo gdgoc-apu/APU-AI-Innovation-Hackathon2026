@@ -1,6 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
 
+@custom-variant timeline-desktop {
+  @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+    @slot;
+  }
+}
+
 @theme {
   --color-canvas: #ffffff;
   --color-ink: #191919;
