@@ -7,3 +7,4 @@ dist/
 *.local
 .scratch/
 api/dist/
+.playwright-mcp/

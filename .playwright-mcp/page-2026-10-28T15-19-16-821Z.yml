@@ -1,8 +1,0 @@
-- generic [ref=f5e24]:
-  - generic [ref=f5e3]:
-    - button [ref=f5e4]
-    - button [ref=f5e10]
-    - button [ref=f5e14]
-    - button [ref=f5e19]
-  - link "control link" [active] [ref=f5e25] [cursor=pointer]:
-    - /url: https://example.com/
