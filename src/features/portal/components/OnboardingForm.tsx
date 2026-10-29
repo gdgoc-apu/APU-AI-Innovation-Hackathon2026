@@ -7,6 +7,7 @@ import {
 import {
   privacyNotice,
   profileWording,
+  teamInstitutionRule,
 } from '../../../../shared/portal/notice.ts'
 import { describeError } from '../http'
 import { saveProfile } from '../profileApi'
@@ -122,15 +123,18 @@ export function OnboardingForm({
           autoComplete="name"
           maxLength={80}
         />
-        <InstitutionPicker
-          id="university"
-          label="University"
-          value={fields.university}
-          onChange={(value) => update('university', value)}
-          token={token}
-          hint="Search by name or acronym, for example APU."
-          lockedReason={lockedInstitution ? institutionLock : undefined}
-        />
+        <div className="space-y-1">
+          <InstitutionPicker
+            id="university"
+            label="University"
+            value={fields.university}
+            onChange={(value) => update('university', value)}
+            token={token}
+            hint="Search by name or acronym, for example APU."
+            lockedReason={lockedInstitution ? institutionLock : undefined}
+          />
+          <p className="text-sm text-ink/60">{teamInstitutionRule}</p>
+        </div>
         <TextField
           id="course"
           label="Course"

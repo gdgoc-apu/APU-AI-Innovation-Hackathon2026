@@ -1,3 +1,5 @@
+import { teamInstitutionRule } from '../../../shared/portal/notice.ts'
+
 export interface DirectoryEntry {
   id: string
   name: string
@@ -79,8 +81,7 @@ export const participationDetails = [
   },
   {
     title: 'Team formation',
-    description:
-      'Teams must have 2–5 members, including the leader. The leader creates a team in the workspace and shares a private invite link; every member signs in with their own account. Ask in Discord if you are looking for teammates.',
+    description: `Teams must have 2–5 members, including the leader. ${teamInstitutionRule} The leader creates a team in the workspace and shares a private invite link; every member signs in with their own account. Ask in Discord if you are looking for teammates.`,
   },
   {
     title: 'Submissions',

@@ -1,4 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from 'react'
+import { teamInstitutionRule } from '../../../../shared/portal/notice.ts'
 import type { PortalClient } from '../client'
 import { portalError } from '../api'
 import {
@@ -128,8 +129,8 @@ export function TeamSetup({
         </PortalButton>
       </div>
       <p className="mt-4 text-sm text-ink/70">
-        Teams need 2–5 members, including the leader. You can create the team
-        first, then invite your teammates.
+        Teams need 2–5 members, including the leader. {teamInstitutionRule} You
+        can create the team first, then invite your teammates.
       </p>
       <form onSubmit={submit} className="mt-6 space-y-5" aria-busy={pending}>
         {mode === 'create' ? (

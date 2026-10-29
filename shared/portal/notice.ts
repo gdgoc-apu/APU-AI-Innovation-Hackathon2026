@@ -8,6 +8,10 @@ export const privacyNotice = {
     'I agree to the data privacy notice above and confirm these details are accurate.',
 } as const
 
+/** Eligibility rule shown where a participant picks their university and where a team is formed. */
+export const teamInstitutionRule =
+  'Team members must be from the same university.'
+
 export const profileWording = {
   stepTitle: 'Add your details',
   stepIntro:

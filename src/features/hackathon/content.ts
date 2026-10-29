@@ -1,3 +1,5 @@
+import { teamInstitutionRule } from '../../../shared/portal/notice.ts'
+
 export type Accent = 'brand' | 'leaf' | 'rose'
 
 export const communityLinks: readonly {
@@ -221,8 +223,7 @@ export const faqs: readonly FAQItem[] = [
   {
     id: 'team',
     question: 'Can I join without a team?',
-    answer:
-      'Teams must have 2–5 members, including the leader. If you are looking for teammates, ask in the Discord community. In the workspace, the leader creates the team and invites each member to join with their own account.',
+    answer: `Teams must have 2–5 members, including the leader. ${teamInstitutionRule} If you are looking for teammates, ask in the Discord community. In the workspace, the leader creates the team and invites each member to join with their own account.`,
   },
   {
     id: 'experience',
