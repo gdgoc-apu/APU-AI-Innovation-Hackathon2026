@@ -2,6 +2,10 @@ import { Module } from '@nestjs/common'
 import { AuthModule } from '../auth/auth.module'
 import { API_CONFIG, type ApiConfig } from '../config'
 import {
+  INSTITUTION_ADD_LIMIT,
+  RedisInstitutionAddLimit,
+} from './add-limit'
+import {
   INSTITUTION_CACHE,
   RedisInstitutionCache,
 } from './institution-cache'
@@ -22,6 +26,12 @@ import {
       provide: INSTITUTION_CACHE,
       useFactory: (config: ApiConfig) =>
         new RedisInstitutionCache(config.redisUrl),
+      inject: [API_CONFIG],
+    },
+    {
+      provide: INSTITUTION_ADD_LIMIT,
+      useFactory: (config: ApiConfig) =>
+        new RedisInstitutionAddLimit(config.redisUrl),
       inject: [API_CONFIG],
     },
   ],

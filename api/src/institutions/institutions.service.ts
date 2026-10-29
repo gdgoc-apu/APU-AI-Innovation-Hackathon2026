@@ -1,4 +1,6 @@
 import {
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   UnprocessableEntityException,
@@ -7,6 +9,11 @@ import { institutionNameProblems } from '../../../shared/portal/field-rules'
 import { API_CONFIG, type ApiConfig } from '../config'
 import { unavailable, guardStore } from '../http/store-guard'
 import { callerClient } from '../supabase/caller'
+import {
+  ADDS_PER_MINUTE,
+  INSTITUTION_ADD_LIMIT,
+  type InstitutionAddLimit,
+} from './add-limit'
 import { INSTITUTION_CACHE, type InstitutionCache } from './institution-cache'
 
 export const INSTITUTION_STORE = Symbol('INSTITUTION_STORE')
@@ -60,6 +67,7 @@ export class InstitutionsService {
   constructor(
     @Inject(INSTITUTION_STORE) private readonly store: InstitutionStore,
     @Inject(INSTITUTION_CACHE) private readonly cache: InstitutionCache,
+    @Inject(INSTITUTION_ADD_LIMIT) private readonly addLimit: InstitutionAddLimit,
   ) {}
 
   private readonly guard = guardStore(
@@ -82,7 +90,16 @@ export class InstitutionsService {
   }
 
   /** Adds a name the catalogue is missing, or returns the entry the spelling already names. */
-  async add(token: string, name: string): Promise<string> {
+  async add(token: string, userId: string, name: string): Promise<string> {
+    // Counted before validation, so refused attempts spend the budget too.
+    if (!(await this.addLimit.take(userId)))
+      throw new HttpException(
+        {
+          code: 'institution_add_limited',
+          message: `You can add up to ${ADDS_PER_MINUTE} institutions a minute. Try again shortly.`,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      )
     const problems = institutionNameProblems(name)
     if (problems.length > 0)
       throw new UnprocessableEntityException({

@@ -15,6 +15,11 @@ import {
   INSTITUTION_CACHE,
   type InstitutionCache,
 } from '../src/institutions/institution-cache'
+import {
+  ADDS_PER_MINUTE,
+  INSTITUTION_ADD_LIMIT,
+  type InstitutionAddLimit,
+} from '../src/institutions/add-limit'
 import type { Profile, ProfileInput } from '../src/profiles/profile'
 import { PROFILE_STORE, type ProfileStore } from '../src/profiles/profile-store'
 import { from } from 'rxjs'
@@ -199,6 +204,7 @@ export async function buildApp(
   participants: MemoryParticipantsStore = new MemoryParticipantsStore(),
   institutions: MemoryInstitutionStore = new MemoryInstitutionStore(),
   institutionCache: MemoryInstitutionCache = new MemoryInstitutionCache(),
+  institutionAddLimit: MemoryInstitutionAddLimit = new MemoryInstitutionAddLimit(),
 ): Promise<INestApplication> {
   const config: ApiConfig = email.mailgun
     ? { ...testConfig, email: { ...testConfig.email, mailgun: email.mailgun } }
@@ -225,6 +231,8 @@ export async function buildApp(
     .useValue(institutions)
     .overrideProvider(INSTITUTION_CACHE)
     .useValue(institutionCache)
+    .overrideProvider(INSTITUTION_ADD_LIMIT)
+    .useValue(institutionAddLimit)
     .overrideProvider(JUDGE_STORE)
     .useValue(judge)
     // Roles are read from the same doubles the review and judge stores use, so a test marks a
@@ -318,6 +326,17 @@ export class MemoryInstitutionCache implements InstitutionCache {
   async clear(): Promise<void> {
     this.names = null
     this.clears += 1
+  }
+}
+
+/** The per-user add limit a test hands the API, as one minute that never ends. */
+export class MemoryInstitutionAddLimit implements InstitutionAddLimit {
+  private readonly counts = new Map<string, number>()
+
+  async take(userId: string): Promise<boolean> {
+    const count = (this.counts.get(userId) ?? 0) + 1
+    this.counts.set(userId, count)
+    return count <= ADDS_PER_MINUTE
   }
 }
 

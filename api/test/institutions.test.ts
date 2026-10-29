@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import request from 'supertest'
+import {
+  ADDS_PER_MINUTE,
+  RedisInstitutionAddLimit,
+} from '../src/institutions/add-limit'
 import { RedisInstitutionCache } from '../src/institutions/institution-cache'
 import {
   MemoryInstitutionCache,
@@ -180,6 +184,46 @@ test('the catalogue is served from the cache between reads', async (t) => {
   } finally {
     await app.close()
   }
+})
+
+test('adding institutions is limited per participant', async (t) => {
+  const store = new MemoryInstitutionStore()
+  const app = await catalogueApp(store)
+  const server = app.getHttpServer()
+
+  const add = (userId: string, name: string) =>
+    request(server)
+      .post('/v1/institutions')
+      .set('Authorization', `Bearer ${sessionToken(userId)}`)
+      .send({ name })
+
+  try {
+    await t.test('thirty adds in a minute go through', async () => {
+      for (let index = 0; index < ADDS_PER_MINUTE; index += 1) {
+        const response = await add('busy-user', `College Number ${index}`)
+        assert.equal(response.status, 201, `add ${index + 1}`)
+      }
+    })
+
+    await t.test('the next add in the same minute is refused', async () => {
+      const response = await add('busy-user', 'One Too Many College')
+      assert.equal(response.status, 429)
+      assert.equal(response.body.code, 'institution_add_limited')
+      assert.ok(!store.added.includes('One Too Many College'))
+    })
+
+    await t.test('another participant still has their own budget', async () => {
+      const response = await add('quiet-user', 'Quiet College')
+      assert.equal(response.status, 201)
+    })
+  } finally {
+    await app.close()
+  }
+})
+
+test('an unreachable Redis lets adds through', async () => {
+  const limit = new RedisInstitutionAddLimit('redis://127.0.0.1:1')
+  assert.equal(await limit.take('some-user'), true)
 })
 
 test('an unreachable Redis leaves the catalogue to the database', async () => {
