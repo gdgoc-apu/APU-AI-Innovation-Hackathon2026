@@ -1,0 +1,131 @@
+[     142ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4329/node_modules/.vite/deps/client-BGZMjJVb.js?v=c8a8d98c:15802
+[   56336ms] TypeError: Cannot read properties of undefined (reading 'end')
+    at self.refresh (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1415:16)
+    at self.refresh (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1415:34)
+    at ScrollTrigger.init (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1799:15)
+    at new ScrollTrigger (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1188:8)
+    at ScrollTrigger.create (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:2004:9)
+    at _scrollTrigger (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:323:104)
+    at new Tween (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:2146:20)
+    at _createTweenType (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:447:9)
+    at Object.fromTo (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:2333:10)
+    at Context.<anonymous> (http://localhost:4329/src/app/motion.ts:359:23)
+[   56348ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4329/node_modules/.vite/deps/client-BGZMjJVb.js?v=c8a8d98c:15802
+[   56357ms] [ERROR] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+%s%s https://react.dev/link/hydration-mismatch 
+
+  <Header items={[...]} currentPath="/">
+    <header
+      ref={{current:null}}
+      className="sticky top-0 z-30 border-b border-ink/10 bg-canvas"
+      onBlur={function onBlur}
+-     data-elevated=""
+    >
+ @ http://localhost:4329/@vite/client:367
+[   56978ms] TypeError: Cannot read properties of undefined (reading 'end')
+    at self.refresh (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1415:16)
+    at self.refresh (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1415:34)
+    at ScrollTrigger.init (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1799:15)
+    at new ScrollTrigger (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1188:8)
+    at ScrollTrigger.create (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:2004:9)
+    at _scrollTrigger (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:323:104)
+    at new Tween (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:2146:20)
+    at _createTweenType (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:447:9)
+    at Object.fromTo (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:2333:10)
+    at Context.<anonymous> (http://localhost:4329/src/app/motion.ts:359:23)
+[   56994ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4329/node_modules/.vite/deps/client-BGZMjJVb.js?v=c8a8d98c:15802
+[   57009ms] [ERROR] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+%s%s https://react.dev/link/hydration-mismatch 
+
+  <Header items={[...]} currentPath="/">
+    <header
+      ref={{current:null}}
+      className="sticky top-0 z-30 border-b border-ink/10 bg-canvas"
+      onBlur={function onBlur}
+-     data-elevated=""
+    >
+ @ http://localhost:4329/@vite/client:367
+[   57623ms] TypeError: Cannot read properties of undefined (reading 'end')
+    at self.refresh (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1415:16)
+    at self.refresh (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1415:34)
+    at ScrollTrigger.init (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1799:15)
+    at new ScrollTrigger (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1188:8)
+    at ScrollTrigger.create (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:2004:9)
+    at _scrollTrigger (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:323:104)
+    at new Tween (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:2146:20)
+    at _createTweenType (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:447:9)
+    at Object.fromTo (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:2333:10)
+    at Context.<anonymous> (http://localhost:4329/src/app/motion.ts:359:23)
+[   57645ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4329/node_modules/.vite/deps/client-BGZMjJVb.js?v=c8a8d98c:15802
+[   57651ms] [ERROR] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+%s%s https://react.dev/link/hydration-mismatch 
+
+  <Header items={[...]} currentPath="/">
+    <header
+      ref={{current:null}}
+      className="sticky top-0 z-30 border-b border-ink/10 bg-canvas"
+      onBlur={function onBlur}
+-     data-elevated=""
+    >
+ @ http://localhost:4329/@vite/client:367
+[   58387ms] TypeError: Cannot read properties of undefined (reading 'end')
+    at self.refresh (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1415:16)
+    at self.refresh (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1415:34)
+    at ScrollTrigger.init (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1799:15)
+    at new ScrollTrigger (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:1188:8)
+    at ScrollTrigger.create (http://localhost:4329/node_modules/.vite/deps/gsap_ScrollTrigger.js?v=aae3ef3b:2004:9)
+    at _scrollTrigger (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:323:104)
+    at new Tween (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:2146:20)
+    at _createTweenType (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:447:9)
+    at Object.fromTo (http://localhost:4329/node_modules/.vite/deps/gsap.js?v=be2ad3db:2333:10)
+    at Context.<anonymous> (http://localhost:4329/src/app/motion.ts:359:23)
+[   58413ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4329/node_modules/.vite/deps/client-BGZMjJVb.js?v=c8a8d98c:15802
+[   58422ms] [ERROR] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+%s%s https://react.dev/link/hydration-mismatch 
+
+  <Header items={[...]} currentPath="/">
+    <header
+      ref={{current:null}}
+      className="sticky top-0 z-30 border-b border-ink/10 bg-canvas"
+      onBlur={function onBlur}
+-     data-elevated=""
+    >
+ @ http://localhost:4329/@vite/client:367
+[  188782ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4329/node_modules/.vite/deps/client-BGZMjJVb.js?v=c8a8d98c:15802
+[  225615ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:4329/node_modules/.vite/deps/client-BGZMjJVb.js?v=c8a8d98c:15802

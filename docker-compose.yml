@@ -21,7 +21,10 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    # Append-only file on a named volume: a restart keeps queued finalise and email jobs.
+    command: ['redis-server', '--save', '', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
     networks:
       internal:
     healthcheck:
@@ -32,3 +35,6 @@ services:
 
 networks:
   internal: {}
+
+volumes:
+  redis-data: {}

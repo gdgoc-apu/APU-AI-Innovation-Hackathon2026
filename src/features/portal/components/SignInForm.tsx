@@ -196,7 +196,7 @@ export function SignInForm({
                 <li>
                   <span className="font-semibold text-brand">1. Register</span>
                   <span className="mt-1 block">
-                    Complete the event Google Form first.
+                    Sign in and add your participant details.
                   </span>
                 </li>
                 <li>

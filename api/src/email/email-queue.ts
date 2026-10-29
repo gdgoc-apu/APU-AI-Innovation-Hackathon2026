@@ -69,7 +69,10 @@ export class BullEmailQueue implements EmailQueue {
   }
 }
 
-/** Sends queued mail off the request thread, one message at a time. */
+/**
+ * Sends queued mail off the request thread. Each job's wait starts at enqueue, so a sign-in burst
+ * would outlast `EMAIL_WAIT_MS` if sends ran one at a time; a few in parallel keep the queue short.
+ */
 @Injectable()
 export class EmailWorker {
   private readonly logger = new Logger(EmailWorker.name)
@@ -85,7 +88,7 @@ export class EmailWorker {
     this.worker = new Worker<EmailMessage>(
       EMAIL_QUEUE_NAME,
       async (job) => this.deliver(job.data),
-      { connection: { url: this.config.redisUrl }, concurrency: 1 },
+      { connection: { url: this.config.redisUrl }, concurrency: 5 },
     )
     this.worker.on('failed', (job, error) => {
       this.logger.warn(

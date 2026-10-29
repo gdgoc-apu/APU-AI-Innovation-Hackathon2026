@@ -65,7 +65,7 @@ Published milestones:
 - Prototype submission deadline: 10 November 2026, 11:59 PM MYT
 - Assessment: 11–14 November; top five announced 15 November
 
-Registration is open and points at the official Google Form. Teams are 2–5 people, including the leader. Registering on the form and creating a workspace account are separate steps. Judging criteria are not published yet.
+Registration is open and happens in the team workspace (`/portal/`). Teams are 2–5 people, including the leader. Judging criteria are not published yet.
 
 To change registration state, replace `event.registration`:
 

@@ -125,7 +125,7 @@ export const milestones: readonly Milestone[] = [
     date: '26 Oct',
     dateTime: '2026-10-26',
     title: 'Registration open',
-    description: 'Sign up your team through the official registration form.',
+    description: 'Sign up your team through the team workspace.',
     category: 'Registration',
   },
   {
@@ -216,7 +216,7 @@ export const faqs: readonly FAQItem[] = [
     id: 'audience',
     question: 'Who is this event for?',
     answer:
-      'This hackathon is organised by APU School of Technology, with GDGOC APU supporting event coordination and execution. Check the official registration form for participation requirements. If you are unsure whether you can join, contact the GDGOC APU team on Discord before registering.',
+      'This hackathon is organised by APU School of Technology, with GDGOC APU supporting event coordination and execution. Check the team workspace for participation requirements. If you are unsure whether you can join, contact the GDGOC APU team on Discord before registering.',
   },
   {
     id: 'team',
@@ -234,7 +234,7 @@ export const faqs: readonly FAQItem[] = [
     id: 'registration-workspace',
     question: 'Is creating a workspace account the same as registering?',
     answer:
-      'No. Register for the event using the Google Form. Then sign in to the team workspace to create or join a team and prepare your project. Use your own account each time you return.',
+      'Yes. Sign in to the team workspace with your own account and add your participant details to register. Then create or join a team and prepare your project. Use the same account each time you return.',
   },
   {
     id: 'deliverables',
