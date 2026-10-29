@@ -113,6 +113,8 @@ test('the captain-era schema upgrades to the profile-keyed schema', async (t) =>
     )
 
     await applySchema(db, 'teams-upgrade.sql')
+    await applySchema(db, 'institutions.sql')
+    await applySchema(db, 'team-institution.sql')
 
     await t.test(
       'membership is keyed by profile and carries a track',
@@ -233,13 +235,15 @@ test('the captain-era schema upgrades to the profile-keyed schema', async (t) =>
         await scalar('select public.portal_current_invite() as value'),
         token,
       )
-      const preview = await db.query<{ team_name: string; track_id: string }>(
-        'select * from public.portal_invite_preview($1)',
-        [token],
-      )
+      const preview = await db.query<{
+        team_name: string
+        track_id: string
+        institution: string
+      }>('select * from public.portal_invite_preview($1)', [token])
       assert.deepEqual(preview.rows[0], {
         team_name: 'Existing team',
         track_id: '',
+        institution: 'Asia Pacific University of Technology & Innovation (APU)',
       })
 
       await asUser(outsider)
@@ -256,6 +260,34 @@ test('the captain-era schema upgrades to the profile-keyed schema', async (t) =>
         '3',
       )
     })
+
+    await t.test(
+      'a participant from another institution cannot join the upgraded team',
+      async () => {
+        await asUser(newcomer)
+        await db.query(
+          'update public.portal_profiles set university = $1 where user_id = $2',
+          ['Sunway University', newcomer],
+        )
+        await asUser(leader)
+        const token = await scalar(
+          'select public.portal_current_invite() as value',
+        )
+        await asUser(newcomer)
+        await assert.rejects(
+          db.query('select public.portal_join_team($1)', [token]),
+          /This team is for participants from/,
+        )
+        await db.exec('reset role')
+        assert.equal(
+          await scalar(
+            `select count(*)::text as value from public.portal_team_members where team_id = $1`,
+            [legacyTeam],
+          ),
+          '3',
+        )
+      },
+    )
 
     await t.test('a team is created with its problem statement', async () => {
       await asUser(newcomer)

@@ -8,6 +8,7 @@ import {
   type RosterGroup,
   type RosterMember,
 } from '../src/review/participants'
+import { refusalFrom } from '../src/review/participants-store'
 import {
   buildApp,
   MemoryParticipantsStore,
@@ -537,4 +538,19 @@ test('organisers administer participants and teams', async (t) => {
   } finally {
     await app.close()
   }
+})
+
+test('a correction naming an unlisted institution reads as a refusal', () => {
+  const refusal = refusalFrom({
+    message:
+      'insert or update on table "portal_profiles" violates foreign key constraint "portal_profiles_institution_fk"',
+    code: '23503',
+  })
+  assert.equal(refusal.kind, 'refused')
+  assert.equal(refusal.code, 'unknown_institution')
+  assert.match(refusal.message, /institution/)
+})
+
+test('an unrecognised store failure still reads as an outage', () => {
+  assert.equal(refusalFrom({ message: 'boom' }).kind, 'unavailable')
 })

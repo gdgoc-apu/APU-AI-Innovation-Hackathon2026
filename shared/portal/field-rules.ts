@@ -19,9 +19,38 @@ export function isProblemStatementId(
   return problemStatements.some((statement) => statement.id === value)
 }
 
+/** An institution name, and the bound the university field stores it under. */
+export const institutionRules = {
+  name: { minLength: 2, maxLength: 120 },
+} as const
+
+/** The problems that stop a name being added to the catalogue; the database checks the same bounds. */
+export function institutionNameProblems(name: string): string[] {
+  return lengthProblems(
+    'name',
+    'Institution name',
+    name,
+    institutionRules.name,
+  ).map((problem) => problem.message)
+}
+
+/**
+ * Whether a picker offers adding the typed text as a new name: the bound is met and nothing matched.
+ * The count is read from the search result, so this file stays free of a dependency on the matcher.
+ */
+export function offerAddInstitution(
+  query: string,
+  matches: { total: number },
+): boolean {
+  return (
+    matches.total === 0 &&
+    query.trim().length >= institutionRules.name.minLength
+  )
+}
+
 export const profileRules = {
   icName: { minLength: 2, maxLength: 80 },
-  university: { minLength: 2, maxLength: 120 },
+  university: institutionRules.name,
   course: { minLength: 2, maxLength: 120 },
   studyYear: { min: 1, max: 8 },
   whatsapp: { pattern: /^\+[1-9][0-9]{7,14}$/, example: '+60123456789' },

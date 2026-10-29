@@ -12,20 +12,27 @@ import { describeError } from '../http'
 import { saveProfile } from '../profileApi'
 import type { PortalProfile } from '../types'
 import { removeUpload } from '../uploadApi'
+import { InstitutionPicker } from './InstitutionPicker'
 import { PortalDropzone } from './PortalDropzone'
 import { Notice, PortalButton, inputStyle } from './PortalUI'
+
+const institutionLock =
+  'Leave your team to change your institution. Ask an organiser if it is wrong.'
 
 export function OnboardingForm({
   token,
   email,
   initial = null,
   mode = 'onboarding',
+  lockedInstitution = false,
   onSaved,
 }: {
   token: string
   email: string | null
   initial?: PortalProfile | null
   mode?: 'onboarding' | 'edit'
+  /** A team pins the institution, so the control shows the value and the reason instead. */
+  lockedInstitution?: boolean
   onSaved: () => void
 }) {
   const [fields, setFields] = useState<ProfileFields>(() => ({
@@ -115,12 +122,14 @@ export function OnboardingForm({
           autoComplete="name"
           maxLength={80}
         />
-        <TextField
+        <InstitutionPicker
           id="university"
           label="University"
           value={fields.university}
           onChange={(value) => update('university', value)}
-          maxLength={120}
+          token={token}
+          hint="Search by name or acronym, for example APU."
+          lockedReason={lockedInstitution ? institutionLock : undefined}
         />
         <TextField
           id="course"

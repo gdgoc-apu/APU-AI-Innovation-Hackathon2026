@@ -186,6 +186,72 @@ test('the team schema and its upgrade define the same API', () => {
   )
 })
 
+test('the institution rule replaces the team functions it depends on', () => {
+  const names = (path: string) =>
+    [
+      ...read(path).matchAll(
+        /create (?:or replace )?function\s+([a-z_]+\.[a-z_]+)\(/g,
+      ),
+    ].map((match) => match[1]!)
+  const team = names('supabase/schemas/teams.sql')
+  const replacing = names('supabase/schemas/team-institution.sql')
+  assert.deepEqual(
+    replacing.filter((name) => team.includes(name)).sort(),
+    [
+      'portal_private.invite_preview',
+      'portal_private.join_team',
+      'public.portal_invite_preview',
+    ],
+    'team-institution.sql must replace the preview and the join that teams.sql declares',
+  )
+  assert.ok(
+    replacing.includes('portal_private.guard_profile_institution'),
+    'team-institution.sql no longer adds the profile institution guard',
+  )
+})
+
+test('the organiser predicate is declared once', () => {
+  const schemaFiles = readdirSync(join(root, 'supabase/schemas')).filter(
+    (file) => file.endsWith('.sql'),
+  )
+  const declaring = schemaFiles.filter((file) =>
+    read(join('supabase/schemas', file)).includes(
+      'create function portal_private.is_organiser',
+    ),
+  )
+  assertSame(
+    'Files declaring the organiser predicate',
+    ['team-institution.sql'],
+    declaring,
+    {
+      mine: 'supabase/schemas/team-institution.sql',
+      theirs: 'the rest of supabase/schemas',
+    },
+  )
+  assert.match(
+    read('supabase/schemas/team-institution.sql'),
+    /create or replace function portal_private\.assert_organiser[\s\S]*portal_private\.is_organiser\(\)/,
+    'assert_organiser no longer asks the shared predicate',
+  )
+})
+
+test('the documented apply order runs the institution rules last', () => {
+  const order = /`portal\.sql` →[^\n]*`team-institution\.sql`/.exec(
+    read('docs/submission-portal.md'),
+  )?.[0]
+  assert.ok(order, 'docs/submission-portal.md no longer lists an apply order')
+  const files = [...order.matchAll(/`([a-z-]+\.sql)`/g)].map((m) => m[1]!)
+  assert.deepEqual(
+    files.slice(-2),
+    ['institutions.sql', 'team-institution.sql'],
+    'team-institution.sql must be applied after institutions.sql',
+  )
+  assert.ok(
+    files.indexOf('admin.sql') < files.indexOf('team-institution.sql'),
+    'team-institution.sql replaces assert_organiser, so admin.sql must run first',
+  )
+})
+
 function sourceFiles(directory: string): string[] {
   const found: string[] = []
   for (const entry of readdirSync(join(root, directory))) {

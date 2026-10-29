@@ -6,6 +6,9 @@ import {
   isProblemStatementId,
   isUploadKind,
   fileNameFromKey,
+  institutionNameProblems,
+  institutionRules,
+  offerAddInstitution,
   pdfFileProblem,
   problemStatements,
   profileRules,
@@ -46,6 +49,30 @@ test('the published challenges and the shared problem statements are one list', 
 
 test('the team size rule has a single definition', () => {
   assert.deepEqual({ ...teamSize }, { min: 2, max: 5 })
+})
+
+test('an institution name is held to the bound the university field uses', () => {
+  assert.deepEqual({ ...institutionRules.name }, { ...profileRules.university })
+  assert.deepEqual(institutionNameProblems('  Asia Pacific University  '), [])
+  assert.deepEqual(institutionNameProblems('A'), [
+    'Institution name must be at least 2 characters.',
+  ])
+  assert.deepEqual(institutionNameProblems('   '), [
+    'Institution name must be at least 2 characters.',
+  ])
+  assert.deepEqual(institutionNameProblems('x'.repeat(121)), [
+    'Institution name must be 120 characters or fewer.',
+  ])
+})
+
+test('adding a name is offered only when nothing matched', () => {
+  assert.equal(
+    offerAddInstitution('Institut Teknologi Baharu', { total: 0 }),
+    true,
+  )
+  assert.equal(offerAddInstitution('A', { total: 0 }), false)
+  assert.equal(offerAddInstitution('   ', { total: 0 }), false)
+  assert.equal(offerAddInstitution('Asia Pacific', { total: 3 }), false)
 })
 
 test('profile fields are checked by the shared rules', () => {

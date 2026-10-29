@@ -13,6 +13,8 @@ export type ProfileInput = {
 export type SessionInfo = {
   user: { id: string; email: string | null }
   onboarded: boolean
+  /** A team pins the participant's institution, so the details step locks it. */
+  onTeam: boolean
 }
 
 export function readSession(token: string): Promise<SessionInfo> {

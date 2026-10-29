@@ -60,7 +60,9 @@ export interface ParticipantsStore {
   discardEntry(token: string, userId: string, teamId: string): Promise<void>
 }
 
-type RpcAnswer = { data: unknown; error: { message: string } | null }
+type RpcError = { message: string; code?: string }
+
+type RpcAnswer = { data: unknown; error: RpcError | null }
 
 const REFUSAL_CODES = new Set([
   'submitted_entry',
@@ -74,7 +76,14 @@ const REFUSAL_CODES = new Set([
 const NOT_FOUND_CODES = new Set(['participant_not_found', 'team_not_found'])
 
 /** Reads the code a schema refusal carries before its message; anything else is read as an outage. */
-export function refusalFrom(message: string): ParticipantsRefusal {
+export function refusalFrom(error: RpcError): ParticipantsRefusal {
+  if (error.code === '23503')
+    return new ParticipantsRefusal(
+      'refused',
+      'unknown_institution',
+      'That institution is not on the list. Choose one from the catalogue.',
+    )
+  const message = error.message
   const match = /^([a-z_]+): ([\s\S]+)$/.exec(message.trim())
   const code = match?.[1]
   const text = match?.[2] ?? message
@@ -106,7 +115,7 @@ export class SupabaseParticipantsStore implements ParticipantsStore {
       p_group_offset: query.offset,
       p_member_limit: UNASSIGNED_MEMBER_LIMIT,
     })
-    if (result.error !== null) throw refusalFrom(result.error.message)
+    if (result.error !== null) throw refusalFrom(result.error)
     return result.data as RosterPage
   }
 
@@ -230,7 +239,7 @@ export class SupabaseParticipantsStore implements ParticipantsStore {
   ): Promise<string | null> {
     const client = await this.client(token, userId)
     const result: RpcAnswer = await client.rpc(name, args)
-    if (result.error !== null) throw refusalFrom(result.error.message)
+    if (result.error !== null) throw refusalFrom(result.error)
     return typeof result.data === 'string' && result.data !== ''
       ? result.data
       : null

@@ -32,6 +32,7 @@ type Contract = {
     scoreDecimals: number
   }
   ME_ROUTE: string
+  INSTITUTION_ROUTE: string
   REVIEW_ROUTES: {
     entries: string
     registrations: string
@@ -261,6 +262,27 @@ test('the staff app calls the review and role routes the API serves', async (t) 
     ME_ROUTE,
     '/me',
     `the staff app asks for ${ME_ROUTE} but the API serves /me`,
+  )
+})
+
+test('the staff app reads the institution catalogue the API serves', async (t) => {
+  if (!existsSync(contractFile)) return t.skip(missing[0])
+  const { INSTITUTION_ROUTE } = await contract()
+
+  const controller = read('api/src/institutions/institutions.controller.ts')
+  const prefix = /@Controller\('([^']+)'\)/.exec(controller)
+  assert.ok(
+    prefix,
+    'institutions.controller.ts no longer declares a controller prefix',
+  )
+  assert.ok(
+    controller.includes('@Get()'),
+    'institutions.controller.ts no longer lists the catalogue on GET',
+  )
+  assert.equal(
+    INSTITUTION_ROUTE,
+    `/${prefix[1]}`,
+    `the staff app reads ${INSTITUTION_ROUTE} but the API serves /${prefix[1]}`,
   )
 })
 

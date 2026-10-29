@@ -82,12 +82,32 @@ export async function joinTeam(client: PortalClient, invite: string) {
       throw new Error(
         'This invite is invalid or expired. Ask your leader for a new link.',
       )
+    if (error.code === '23514')
+      throw new Error(
+        'This team is for participants from one institution only. Your details are registered under a different one.',
+      )
     throw error
   }
   clearInvite()
 }
 
-export type InvitePreview = { team_name: string; track_id: string }
+export type InvitePreview = {
+  team_name: string
+  track_id: string
+  institution: string
+}
+
+/** Whether the link joins a team from a different institution than the participant's own. */
+export function differentInstitution(
+  preview: InvitePreview,
+  institution: string,
+): boolean {
+  return (
+    institution !== '' &&
+    preview.institution !== '' &&
+    preview.institution !== institution
+  )
+}
 
 /** The leader's live invite, or null when none has been generated. Never rotates. */
 export async function currentInvite(

@@ -115,7 +115,7 @@ export type Database = {
       portal_current_invite: { Args: Record<string, never>; Returns: string }
       portal_invite_preview: {
         Args: { invite_token: string }
-        Returns: { team_name: string; track_id: string }[]
+        Returns: { team_name: string; track_id: string; institution: string }[]
       }
       portal_join_team: {
         Args: { invite_token: string }

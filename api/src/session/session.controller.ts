@@ -14,7 +14,10 @@ export class SessionController {
     @AccessToken() token: string,
   ) {
     // A profile row existing is what "onboarding complete" means.
-    const profile = await this.profiles.read(token, user.id)
-    return { user, onboarded: profile !== null }
+    const [profile, onTeam] = await Promise.all([
+      this.profiles.read(token, user.id),
+      this.profiles.onTeam(token, user.id),
+    ])
+    return { user, onboarded: profile !== null, onTeam }
   }
 }

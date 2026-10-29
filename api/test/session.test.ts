@@ -61,6 +61,21 @@ test('the API answers for a signed-in participant and refuses everyone else', as
       assert.equal(response.body.onboarded, false)
     })
 
+    await t.test('a caller on a team is reported as such', async () => {
+      const memberStore = memoryStore()
+      memberStore.teams.add(USER_ID)
+      const memberApp = await buildApp(memberStore)
+      try {
+        const response = await request(memberApp.getHttpServer())
+          .get('/v1/session')
+          .set('Authorization', `Bearer ${sessionToken()}`)
+        assert.equal(response.status, 200)
+        assert.equal(response.body.onTeam, true)
+      } finally {
+        await memberApp.close()
+      }
+    })
+
     await t.test('a caller with a profile has onboarded', async () => {
       const response = await request(onboardedApp.getHttpServer())
         .get('/v1/session')

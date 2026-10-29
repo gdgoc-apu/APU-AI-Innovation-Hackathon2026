@@ -5,7 +5,7 @@ import { USER_ID, buildApp, memoryStore, sessionToken } from './harness'
 
 const valid = {
   icName: 'Nur Aisyah Rahman',
-  university: 'Asia Pacific University',
+  university: 'Asia Pacific University of Technology & Innovation (APU)',
   course: 'Computer Science',
   studyYear: 2,
   whatsapp: '+60123456789',
@@ -149,6 +149,60 @@ test('a participant captures exactly one profile of their own', async (t) => {
           .set('Authorization', `Bearer ${auth}`)
           .send({ ...valid, course: 'Software Engineering' })
         assert.equal(edited.body.profile.resumePath, path)
+      },
+    )
+
+    await t.test('a university outside the catalogue is refused', async () => {
+      const response = await request(server)
+        .put('/v1/profile')
+        .set('Authorization', `Bearer ${auth}`)
+        .send({ ...valid, university: 'Nowhere University' })
+      assert.equal(response.status, 422)
+      assert.equal(response.body.code, 'invalid_profile')
+      assert.equal(
+        response.body.message,
+        'Choose your university from the list of institutions.',
+      )
+      const stored = await request(server)
+        .get('/v1/profile')
+        .set('Authorization', `Bearer ${auth}`)
+      assert.equal(stored.body.profile.university, valid.university)
+    })
+
+    await t.test(
+      'a team member keeps their institution but edits the rest',
+      async () => {
+        const memberStore = memoryStore()
+        memberStore.teams.add(USER_ID)
+        const memberApp = await buildApp(memberStore)
+        const memberServer = memberApp.getHttpServer()
+        try {
+          const created = await request(memberServer)
+            .put('/v1/profile')
+            .set('Authorization', `Bearer ${auth}`)
+            .send(valid)
+          assert.equal(created.status, 200)
+
+          const moved = await request(memberServer)
+            .put('/v1/profile')
+            .set('Authorization', `Bearer ${auth}`)
+            .send({ ...valid, university: 'AIMST University' })
+          assert.equal(moved.status, 422)
+          assert.equal(
+            moved.body.message,
+            'Leave your team before changing your institution.',
+          )
+
+          const edited = await request(memberServer)
+            .put('/v1/profile')
+            .set('Authorization', `Bearer ${auth}`)
+            .send({ ...valid, course: 'Software Engineering' })
+          assert.equal(edited.status, 200)
+          assert.equal(edited.body.profile.course, 'Software Engineering')
+          assert.equal(edited.body.profile.university, valid.university)
+        } finally {
+          await memberApp.close()
+        }
       },
     )
 

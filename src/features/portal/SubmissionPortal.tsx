@@ -20,12 +20,16 @@ function Workspace({
   token,
   client,
   user,
+  institution,
+  onMembershipChange,
   onDirtyChange,
   dirty,
 }: {
   token: string
   client: PortalClient
   user: User
+  institution: string
+  onMembershipChange: () => void
   onDirtyChange: (dirty: boolean) => void
   dirty: boolean
 }) {
@@ -41,6 +45,7 @@ function Workspace({
     if (teamId) workspaceTitle.current?.focus()
   }, [teamId])
   function refreshTeam() {
+    onMembershipChange()
     if (
       !dirty ||
       window.confirm(
@@ -191,7 +196,11 @@ function Workspace({
       ) : (
         <TeamSetup
           client={client}
-          onComplete={() => setRetry((value) => value + 1)}
+          institution={institution}
+          onComplete={() => {
+            onMembershipChange()
+            setRetry((value) => value + 1)
+          }}
         />
       )}
     </div>
@@ -219,6 +228,7 @@ function SignedIn({
     | {
         phase: 'ready'
         onboarded: boolean
+        onTeam: boolean
         profile: PortalProfile | null
       }
   >({ phase: 'checking' })
@@ -232,7 +242,12 @@ function SignedIn({
           ? (await readProfile(token)).profile
           : null
         if (active)
-          setState({ phase: 'ready', onboarded: info.onboarded, profile })
+          setState({
+            phase: 'ready',
+            onboarded: info.onboarded,
+            onTeam: info.onTeam,
+            profile,
+          })
       })
       .catch((error: unknown) => {
         if (active) setState({ phase: 'failed', message: describeError(error) })
@@ -274,6 +289,7 @@ function SignedIn({
             email={session.user.email ?? null}
             initial={state.profile}
             mode="edit"
+            lockedInstitution={state.onTeam}
             onSaved={() => setAttempt((value) => value + 1)}
           />
         </div>
@@ -282,6 +298,8 @@ function SignedIn({
         token={session.access_token}
         client={client}
         user={user}
+        institution={state.profile?.university ?? ''}
+        onMembershipChange={() => setAttempt((value) => value + 1)}
         dirty={dirty}
         onDirtyChange={onDirtyChange}
       />

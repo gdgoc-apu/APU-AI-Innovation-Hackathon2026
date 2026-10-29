@@ -4,6 +4,7 @@ import { portalError } from '../api'
 import {
   captureInvite,
   createTeam,
+  differentInstitution,
   joinTeam,
   previewInvite,
   type InvitePreview,
@@ -13,9 +14,11 @@ import { inputStyle, Notice, PortalButton } from './PortalUI'
 
 export function TeamSetup({
   client,
+  institution,
   onComplete,
 }: {
   client: PortalClient
+  institution: string
   onComplete: () => void
 }) {
   const [invite, setInvite] = useState(captureInvite)
@@ -28,6 +31,8 @@ export function TeamSetup({
   const [error, setError] = useState('')
   const [preview, setPreview] = useState<InvitePreview | null>(null)
   const [previewError, setPreviewError] = useState('')
+  const mismatch =
+    preview !== null && differentInstitution(preview, institution)
 
   // Show what the link joins before anything is joined.
   useEffect(() => {
@@ -208,6 +213,27 @@ export function TeamSetup({
                   {trackOptions.find((option) => option.id === preview.track_id)
                     ?.label ?? 'not chosen yet'}
                 </p>
+                <p className="mt-1 text-ink/75">
+                  Institution: {preview.institution}
+                </p>
+              </div>
+            )}
+            {mismatch && (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-red-300 bg-red-50 p-4 font-normal text-red-900"
+              >
+                <p>
+                  This team is for participants from{' '}
+                  <span className="font-semibold">{preview.institution}</span>.
+                  Your details are registered under{' '}
+                  <span className="font-semibold">{institution}</span>.
+                </p>
+                <p className="mt-1">
+                  Teams are made up of members from one institution. Ask your
+                  leader for an invite only if you are on the same campus, or
+                  create your own team.
+                </p>
               </div>
             )}
             {previewError && (
@@ -220,13 +246,13 @@ export function TeamSetup({
         {error && <Notice error>{error}</Notice>}
         <PortalButton
           type="submit"
-          disabled={pending || (mode === 'join' && !preview)}
+          disabled={pending || (mode === 'join' && (!preview || mismatch))}
         >
           {pending
             ? 'Setting up your team…'
             : mode === 'create'
               ? 'Create team & continue'
-              : preview
+              : preview && !mismatch
                 ? `Join ${preview.team_name}`
                 : 'Join team & continue'}
         </PortalButton>

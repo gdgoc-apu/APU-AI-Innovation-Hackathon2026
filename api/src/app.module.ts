@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module'
 import { AuthGuard } from './auth/auth.guard'
 import { SendEmailModule } from './email/send-email.module'
 import { HealthController } from './health/health.controller'
+import { InstitutionsModule } from './institutions/institutions.module'
 import { JudgeModule } from './judge/judge.module'
 import { ProfilesModule } from './profiles/profiles.module'
 import { ReviewModule } from './review/review.module'
@@ -18,6 +19,7 @@ import { SessionController } from './session/session.controller'
     AccountModule,
     AuthModule,
     SendEmailModule,
+    InstitutionsModule,
     JudgeModule,
     ProfilesModule,
     ReviewModule,

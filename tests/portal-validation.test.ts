@@ -8,6 +8,7 @@ import {
   validateDraft,
   malaysiaDateTimeInput,
 } from '../src/features/portal/validation.ts'
+import { differentInstitution } from '../src/features/portal/teams.ts'
 import {
   submissionDeadline,
   milestones,
@@ -114,4 +115,21 @@ test('PDF validation checks the signature, MIME type, extension, and limit', asy
       }),
     ),
   )
+})
+
+test('an invite is judged against the participant institution', () => {
+  const preview = {
+    team_name: 'Alpha Builders',
+    track_id: 'human',
+    institution: 'Asia Pacific University of Technology & Innovation (APU)',
+  }
+  const apu = preview.institution
+  const sunway = 'Sunway University'
+  assert.equal(differentInstitution(preview, apu), false)
+  assert.equal(differentInstitution(preview, sunway), true)
+  assert.equal(
+    differentInstitution({ ...preview, institution: '' }, sunway),
+    false,
+  )
+  assert.equal(differentInstitution(preview, ''), false)
 })

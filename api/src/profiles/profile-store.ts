@@ -14,6 +14,8 @@ export const PROFILE_STORE = Symbol('PROFILE_STORE')
 export interface ProfileStore {
   read(token: string, userId: string): Promise<Profile | null>
   save(token: string, userId: string, input: ProfileInput): Promise<Profile>
+  /** Whether the caller belongs to a team, which is what pins their institution. */
+  hasTeam(token: string, userId: string): Promise<boolean>
 }
 
 export class ProfileStoreError extends Error {}
@@ -44,5 +46,15 @@ export class SupabaseProfileStore implements ProfileStore {
       .single()
     if (error) throw new ProfileStoreError(error.message)
     return toProfile(data as ProfileRow)
+  }
+
+  async hasTeam(token: string, userId: string): Promise<boolean> {
+    const { data, error } = await callerClient(this.config, token)
+      .from('portal_team_members')
+      .select('team_id')
+      .eq('user_id', userId)
+      .maybeSingle()
+    if (error) throw new ProfileStoreError(error.message)
+    return data !== null
   }
 }

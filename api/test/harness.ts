@@ -7,6 +7,14 @@ import request from 'supertest'
 import { configureApp } from '../src/app'
 import { AppModule } from '../src/app.module'
 import { API_CONFIG, type ApiConfig, type MailgunConfig } from '../src/config'
+import {
+  INSTITUTION_STORE,
+  type InstitutionStore,
+} from '../src/institutions/institutions.service'
+import {
+  INSTITUTION_CACHE,
+  type InstitutionCache,
+} from '../src/institutions/institution-cache'
 import type { Profile, ProfileInput } from '../src/profiles/profile'
 import { PROFILE_STORE, type ProfileStore } from '../src/profiles/profile-store'
 import { from } from 'rxjs'
@@ -189,6 +197,8 @@ export async function buildApp(
   judge: MemoryJudgeStore = new MemoryJudgeStore(),
   email: EmailDoubles = emailDoubles(),
   participants: MemoryParticipantsStore = new MemoryParticipantsStore(),
+  institutions: MemoryInstitutionStore = new MemoryInstitutionStore(),
+  institutionCache: MemoryInstitutionCache = new MemoryInstitutionCache(),
 ): Promise<INestApplication> {
   const config: ApiConfig = email.mailgun
     ? { ...testConfig, email: { ...testConfig.email, mailgun: email.mailgun } }
@@ -211,6 +221,10 @@ export async function buildApp(
     .useValue(review)
     .overrideProvider(PARTICIPANTS_STORE)
     .useValue(participants)
+    .overrideProvider(INSTITUTION_STORE)
+    .useValue(institutions)
+    .overrideProvider(INSTITUTION_CACHE)
+    .useValue(institutionCache)
     .overrideProvider(JUDGE_STORE)
     .useValue(judge)
     // Roles are read from the same doubles the review and judge stores use, so a test marks a
@@ -243,12 +257,92 @@ export async function buildApp(
   return app
 }
 
-export type MemoryStore = ProfileStore & { profiles: Map<string, Profile> }
+/** The spelling rule the database folds on, so a double answers the way the database does. */
+function foldInstitution(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+/** The catalogue a test hands the API, in the order it should come back. */
+export class MemoryInstitutionStore implements InstitutionStore {
+  /** The names a test added, in the order they landed. */
+  readonly added: string[] = []
+  /** How many times the database was asked for the list, so a test can see the cache answer. */
+  reads = 0
+  private names: string[]
+
+  constructor(names: string[] = defaultInstitutionNames) {
+    this.names = [...names]
+  }
+
+  async list(): Promise<string[]> {
+    this.reads += 1
+    return [...this.names].sort((left, right) =>
+      left.localeCompare(right, 'en'),
+    )
+  }
+
+  async has(...[, name]: [token: string, name: string]): Promise<boolean> {
+    return this.names.includes(name)
+  }
+
+  async add(...[, name]: [token: string, name: string]): Promise<string> {
+    const folded = foldInstitution(name)
+    const existing = this.names.find(
+      (entry) => foldInstitution(entry) === folded,
+    )
+    if (existing !== undefined) return existing
+    const normalised = name.trim().replace(/\s+/g, ' ')
+    this.names = [...this.names, normalised].sort((left, right) =>
+      left.localeCompare(right, 'en'),
+    )
+    this.added.push(normalised)
+    return normalised
+  }
+}
+
+/** The catalogue cache a test hands the API, standing in for the Redis key. */
+export class MemoryInstitutionCache implements InstitutionCache {
+  /** What is stored, as the key would hold it. */
+  names: string[] | null = null
+  /** How many times the list was dropped, so a test can see an add clear it. */
+  clears = 0
+
+  async read(): Promise<string[] | null> {
+    return this.names === null ? null : [...this.names]
+  }
+
+  async write(names: string[]): Promise<void> {
+    this.names = [...names]
+  }
+
+  async clear(): Promise<void> {
+    this.names = null
+    this.clears += 1
+  }
+}
+
+const defaultInstitutionNames = [
+  'AIMST University',
+  'Asia Pacific University of Technology & Innovation (APU)',
+  'Sunway University',
+  'Universiti Malaya (UM)',
+]
+
+export type MemoryStore = ProfileStore & {
+  profiles: Map<string, Profile>
+  /** The user ids a test places on a team. */
+  teams: Set<string>
+}
 
 export function memoryStore(seed: Profile[] = []): MemoryStore {
   const profiles = new Map(seed.map((profile) => [profile.userId, profile]))
+  const teams = new Set<string>()
   return {
     profiles,
+    teams,
+    async hasTeam(...[, userId]: [token: string, userId: string]) {
+      return teams.has(userId)
+    },
     async read(_token, userId) {
       return profiles.get(userId) ?? null
     },
