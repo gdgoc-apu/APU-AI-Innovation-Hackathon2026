@@ -1,4 +1,5 @@
 import { event } from '../content'
+import { audienceRule } from '../../../../shared/portal/notice.ts'
 import { container } from '../../../components/ui/styles'
 import { Registration } from '../components/Registration'
 import { InnovationArtwork } from '../components/InnovationArtwork'
@@ -66,6 +67,9 @@ export function Hero() {
               </svg>
             </a>
           </div>
+          <p data-hero-copy className="mt-4 text-sm font-medium text-ink/70">
+            {audienceRule}
+          </p>
         </div>
         <div
           data-hero-art
@@ -79,10 +83,7 @@ export function Hero() {
           </div>
         </div>
       </div>
-      <div
-        data-hero-meta
-        className="border-t border-ink/10 bg-white/80"
-      >
+      <div data-hero-meta className="border-t border-ink/10 bg-white/80">
         <div
           className={`${container} flex flex-col gap-3 py-4 text-sm text-ink/75 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-8 sm:gap-y-2`}
         >

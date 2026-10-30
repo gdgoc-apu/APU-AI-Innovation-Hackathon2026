@@ -1,4 +1,7 @@
-import { teamInstitutionRule } from '../../../shared/portal/notice.ts'
+import {
+  teamInstitutionRule,
+  audienceRule,
+} from '../../../shared/portal/notice.ts'
 
 export type Accent = 'brand' | 'leaf' | 'rose'
 
@@ -217,8 +220,7 @@ export const faqs: readonly FAQItem[] = [
   {
     id: 'audience',
     question: 'Who is this event for?',
-    answer:
-      'This hackathon is organised by APU School of Technology, with GDGOC APU supporting event coordination and execution. Check the team workspace for participation requirements. If you are unsure whether you can join, contact the GDGOC APU team on Discord before registering.',
+    answer: `${audienceRule} This hackathon is organised by APU School of Technology, with GDGOC APU supporting event coordination and execution. If you are unsure whether you can join, contact the GDGOC APU team on Discord before registering.`,
   },
   {
     id: 'team',

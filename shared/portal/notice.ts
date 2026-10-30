@@ -12,6 +12,10 @@ export const privacyNotice = {
 export const teamInstitutionRule =
   'Team members must be from the same university.'
 
+/** Who may take part, stated once and reused on every public page. */
+export const audienceRule =
+  'Only Asia Pacific University (APU) students can take part.'
+
 export const profileWording = {
   stepTitle: 'Add your details',
   stepIntro:

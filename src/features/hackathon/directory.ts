@@ -1,4 +1,7 @@
-import { teamInstitutionRule } from '../../../shared/portal/notice.ts'
+import {
+  teamInstitutionRule,
+  audienceRule,
+} from '../../../shared/portal/notice.ts'
 
 export interface DirectoryEntry {
   id: string
@@ -76,8 +79,7 @@ export const communityGroups: readonly DirectoryGroup[] = [
 export const participationDetails = [
   {
     title: 'Eligibility',
-    description:
-      'Every participant signs in with their own account and adds their details before joining a team. Contact the organisers on Discord if you need clarification before registering.',
+    description: `${audienceRule} Every participant signs in with their own account and adds their details before joining a team. Contact the organisers on Discord if you need clarification before registering.`,
   },
   {
     title: 'Team formation',
