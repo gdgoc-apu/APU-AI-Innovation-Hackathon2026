@@ -4,8 +4,11 @@ import type {
 } from '../../../shared/portal/field-rules'
 import type { RegistrationMember } from './review'
 
-/** A registered person as the participants panel lists them. */
-export type RosterMember = RegistrationMember & { isLeader: boolean }
+/** A registered person as the participants panel lists them, with the address they signed up with. */
+export type RosterMember = RegistrationMember & {
+  email: string | null
+  isLeader: boolean
+}
 
 /** One team, or the trailing group of people on no team, with the entry it has started. */
 export type RosterGroup = {

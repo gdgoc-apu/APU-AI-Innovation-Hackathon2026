@@ -42,7 +42,7 @@ The app carries a copy of the judging contract (`src/lib/contract.ts` in that re
 
 Create a project in the organisation that will own the event. Use a nearby region appropriate to your participants. Keep backups and database access under an organiser-controlled account.
 
-Apply the schema files **once each, in this order**: `portal.sql` → `profiles.sql` → `teams.sql` → `admin.sql` → `judges.sql` → `s3-files.sql` → `score-precision.sql` → `upload-names.sql` → `institutions.sql` → `team-institution.sql`. A project that already has the earlier captain-only team tables runs **`teams-upgrade.sql`** in the `teams.sql` slot instead — never both. The order is not cosmetic: later files add policies and replace guards created by earlier ones, and `s3-files.sql` must come last among the storage files because it removes the Storage policies that `teams.sql` and `judges.sql` create.
+Apply the schema files **once each, in this order**: `portal.sql` → `profiles.sql` → `teams.sql` → `admin.sql` → `judges.sql` → `s3-files.sql` → `score-precision.sql` → `upload-names.sql` → `institutions.sql` → `team-institution.sql` → `participant-email.sql`. A project that already has the earlier captain-only team tables runs **`teams-upgrade.sql`** in the `teams.sql` slot instead — never both. The order is not cosmetic: later files add policies and replace guards created by earlier ones, and `s3-files.sql` must come last among the storage files because it removes the Storage policies that `teams.sql` and `judges.sql` create.
 
 For a **new, empty project**, review `supabase/schemas/portal.sql` and apply it once in the project's SQL editor. This is the desired schema/bootstrap source, not an idempotent migration. Do not paste it into an existing production database that already has these tables. For subsequent schema changes, use the Supabase CLI's current declarative-schema/migration workflow, review the generated SQL, and test before applying it.
 
@@ -83,6 +83,8 @@ After `teams.sql`, review and run **`supabase/schemas/admin.sql` once**. It adds
 The roster read runs as the caller, so row-level security stays the boundary and a participant calling it sees only their own rows. Every write is a `SECURITY DEFINER` function that re-checks `portal_organizers` itself before touching anything, so the API layer is a convenience rather than the guard. A refused write carries its reason before the colon of its message (`submitted_entry: …`), which the API turns into a 404, 409 or 422.
 
 Organiser edits never change a submission's owner: an entry belongs to the participant who created it, by trigger and by its deck path. Renaming a team whose entry is submitted is allowed because judging reads the team's name from `portal_teams`; deleting that team, or handing it over, is refused.
+
+Then run **`supabase/schemas/participant-email.sql` once**, after `admin.sql`. It restates the roster read and its search with each member's address added, so the Participants panel shows the address an account signed in with. Addresses live in `auth.users`, which no caller may read, so one `SECURITY DEFINER` helper fetches a single address and answers only for a profile row the caller could already read: their own, or anybody's once they organise. A teammate's address stays empty for a participant.
 
 ### Enable judging comments
 

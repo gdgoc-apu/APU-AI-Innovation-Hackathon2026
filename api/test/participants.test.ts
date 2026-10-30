@@ -19,6 +19,7 @@ import {
 function member(name: string, isLeader = false): RosterMember {
   return {
     userId: `id-${name}`,
+    email: `${name.toLowerCase().replaceAll(' ', '.')}@example.com`,
     icName: name,
     university: 'APU',
     course: 'Computer Science',
@@ -102,6 +103,10 @@ test('organisers administer participants and teams', async (t) => {
       assert.equal(response.body.totalGroups, 3)
       assert.equal(response.body.totalMembers, 34)
       assert.equal(response.body.withoutTeamTotal, 30)
+      assert.equal(
+        response.body.groups[0].members[0].email,
+        'leader.a@example.com',
+      )
       const teamless = response.body.groups.at(-1)
       assert.equal(teamless.memberCount, 30)
       assert.equal(teamless.members.length, 25)

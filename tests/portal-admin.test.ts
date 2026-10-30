@@ -16,6 +16,7 @@ const alphaDeck = `${leaderA}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.pdf`
 
 type RosterMember = {
   userId: string
+  email: string | null
   icName: string
   university: string
   course: string
@@ -47,7 +48,7 @@ test('organiser administration of participants and teams', async (t) => {
     await db.exec(`
       create role anon; create role authenticated;
       create schema auth; create schema storage;
-      create table auth.users(id uuid primary key);
+      create table auth.users(id uuid primary key, email text);
       create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
       create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
       create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
@@ -80,6 +81,9 @@ test('organiser administration of participants and teams', async (t) => {
         'APU', 'Computer Science', 2,
         case when id = '${solo}' then '+60111111111' else '+601234567' || right(id::text, 2) end
       from auth.users where id <> '${organiser}';
+      update auth.users u set email = lower(replace(p.ic_name, ' ', '.')) || '@example.com'
+      from public.portal_profiles p where p.user_id = u.id;
+      update auth.users set email = 'organiser@example.com' where id = '${organiser}';
       insert into public.portal_organizers values ('${organiser}');
       update public.portal_settings set submissions_open = true, deadline = '2099-01-01';
       insert into public.submissions (owner_id, team_name, project_title, track_id, summary, repository_url, deck_path, status, submitted_at)
@@ -104,6 +108,7 @@ test('organiser administration of participants and teams', async (t) => {
                ('${memberC1}', (select id from public.portal_teams where leader_id = '${leaderC}'));
     `)
     await apply('admin.sql')
+    await apply('participant-email.sql')
     await apply('s3-files.sql')
 
     const submittedRow = await scalar(
@@ -194,6 +199,7 @@ test('organiser administration of participants and teams', async (t) => {
       assert.equal(page.groups[3]!.entryStatus, null)
       assert.equal(page.groups[0]!.memberCount, 3)
       assert.equal(page.groups[0]!.members[0]!.icName, 'Leader A')
+      assert.equal(page.groups[0]!.members[0]!.email, 'leader.a@example.com')
       assert.equal(page.groups[0]!.members[0]!.isLeader, true)
       assert.equal(
         page.groups[0]!.members.filter((member) => member.isLeader).length,
@@ -257,6 +263,13 @@ test('organiser administration of participants and teams', async (t) => {
       }
     })
 
+    await t.test('a search finds a participant by their address', async () => {
+      const page = await roster('member.a1@example')
+      assert.equal(page.totalTeams, 1)
+      assert.equal(page.groups[0]!.teamName, 'Alpha Builders')
+      assert.equal(page.groups[0]!.members[1]!.icName, 'Member A1')
+    })
+
     await t.test('pattern characters are matched literally', async () => {
       const page = await roster('%')
       assert.deepEqual(page.groups, [])
@@ -273,6 +286,9 @@ test('organiser administration of participants and teams', async (t) => {
       assert.equal(page.groups.length, 1)
       assert.equal(page.groups[0]!.teamName, 'Alpha Builders')
       assert.equal(page.groups[0]!.members.length, 3)
+      assert.equal(page.groups[0]!.members[0]!.email, 'leader.a@example.com')
+      // A teammate's address is not theirs to read, so it comes back empty.
+      assert.equal(page.groups[0]!.members[1]!.email, null)
       assert.equal(page.totalTeams, 1)
       assert.equal(page.withoutTeamTotal, 0)
 

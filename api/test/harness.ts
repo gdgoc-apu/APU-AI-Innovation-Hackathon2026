@@ -861,7 +861,13 @@ export class MemoryParticipantsStore implements ParticipantsStore {
       term === '' ||
       group.teamName.toLowerCase().includes(term) ||
       group.members.some((member) =>
-        [member.icName, member.university, member.course, member.whatsapp]
+        [
+          member.icName,
+          member.university,
+          member.course,
+          member.whatsapp,
+          member.email ?? '',
+        ]
           .join(' ')
           .toLowerCase()
           .includes(term.replace('+', '')),
