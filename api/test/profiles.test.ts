@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import request from 'supertest'
 import { USER_ID, buildApp, memoryStore, sessionToken } from './harness'
+import { audienceRule } from '../../shared/portal/notice'
 
 const valid = {
   icName: 'Nur Aisyah Rahman',
@@ -168,6 +169,19 @@ test('a participant captures exactly one profile of their own', async (t) => {
         .set('Authorization', `Bearer ${auth}`)
       assert.equal(stored.body.profile.university, valid.university)
     })
+
+    await t.test(
+      'a listed university that is not the host one is refused',
+      async () => {
+        const response = await request(server)
+          .put('/v1/profile')
+          .set('Authorization', `Bearer ${auth}`)
+          .send({ ...valid, university: 'AIMST University' })
+        assert.equal(response.status, 422)
+        assert.equal(response.body.code, 'invalid_profile')
+        assert.equal(response.body.message, audienceRule)
+      },
+    )
 
     await t.test(
       'a team member keeps their institution but edits the rest',

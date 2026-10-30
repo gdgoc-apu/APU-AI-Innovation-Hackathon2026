@@ -289,7 +289,6 @@ function SignedIn({
             email={session.user.email ?? null}
             initial={state.profile}
             mode="edit"
-            lockedInstitution={state.onTeam}
             onSaved={() => setAttempt((value) => value + 1)}
           />
         </div>

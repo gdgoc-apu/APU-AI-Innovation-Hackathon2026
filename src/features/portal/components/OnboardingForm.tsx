@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import {
+  hostInstitution,
   resumeProblems,
   validateProfileFields,
   type ProfileFields,
 } from '../../../../shared/portal/field-rules.ts'
 import {
+  audienceRule,
   privacyNotice,
   profileWording,
-  teamInstitutionRule,
 } from '../../../../shared/portal/notice.ts'
 import { describeError } from '../http'
 import { saveProfile } from '../profileApi'
@@ -17,28 +18,24 @@ import { InstitutionPicker } from './InstitutionPicker'
 import { PortalDropzone } from './PortalDropzone'
 import { Notice, PortalButton, inputStyle } from './PortalUI'
 
-const institutionLock =
-  'Leave your team to change your institution. Ask an organiser if it is wrong.'
+const institutionLock = audienceRule
 
 export function OnboardingForm({
   token,
   email,
   initial = null,
   mode = 'onboarding',
-  lockedInstitution = false,
   onSaved,
 }: {
   token: string
   email: string | null
   initial?: PortalProfile | null
   mode?: 'onboarding' | 'edit'
-  /** A team pins the institution, so the control shows the value and the reason instead. */
-  lockedInstitution?: boolean
   onSaved: () => void
 }) {
   const [fields, setFields] = useState<ProfileFields>(() => ({
     icName: initial?.icName ?? '',
-    university: initial?.university ?? '',
+    university: hostInstitution,
     course: initial?.course ?? '',
     studyYear: initial ? String(initial.studyYear) : '',
     whatsapp: initial?.whatsapp ?? '',
@@ -130,10 +127,8 @@ export function OnboardingForm({
             value={fields.university}
             onChange={(value) => update('university', value)}
             token={token}
-            hint="Search by name or acronym, for example APU."
-            lockedReason={lockedInstitution ? institutionLock : undefined}
+            lockedReason={institutionLock}
           />
-          <p className="text-sm text-ink/60">{teamInstitutionRule}</p>
         </div>
         <TextField
           id="course"

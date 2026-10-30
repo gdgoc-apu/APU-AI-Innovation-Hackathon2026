@@ -24,6 +24,13 @@ export const institutionRules = {
   name: { minLength: 2, maxLength: 120 },
 } as const
 
+/**
+ * The only institution a registration may carry. The catalogue is seeded with this name and the
+ * database points `portal_profiles.university` at it.
+ */
+export const hostInstitution =
+  'Asia Pacific University of Technology & Innovation (APU)'
+
 /** The problems that stop a name being added to the catalogue; the database checks the same bounds. */
 export function institutionNameProblems(name: string): string[] {
   return lengthProblems(

@@ -4,9 +4,11 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common'
 import {
+  hostInstitution,
   resumeProblems,
   validateProfileFields,
 } from '../../../shared/portal/field-rules'
+import { audienceRule } from '../../../shared/portal/notice'
 import {
   INSTITUTION_STORE,
   type InstitutionStore,
@@ -77,6 +79,12 @@ export class ProfilesService {
         code: 'invalid_profile',
         message: unknownUniversity,
         errors: [unknownUniversity],
+      })
+    if (input.university.trim() !== hostInstitution)
+      throw new UnprocessableEntityException({
+        code: 'invalid_profile',
+        message: audienceRule,
+        errors: [audienceRule],
       })
     return this.store.save(token, userId, input)
   }
