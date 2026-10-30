@@ -45,13 +45,7 @@ const { contained = false } = Astro.props
               />
             </div>
           ) : partner.image ? (
-            <div
-              class={
-                partner.id === 'ntt-data'
-                  ? 'flex w-full max-w-64 items-center justify-center rounded-xl bg-[#0033ab] px-4 py-7 sm:px-6'
-                  : 'flex w-full items-center justify-center'
-              }
-            >
+            <div class="flex w-full items-center justify-center">
               <img
                 src={partner.image}
                 alt={partner.name}
