@@ -47,6 +47,7 @@ export type RosterQuery = {
   limit: number
   offset: number
   memberLimit: number
+  memberOffset: number
   filters: RosterFilters
 }
 

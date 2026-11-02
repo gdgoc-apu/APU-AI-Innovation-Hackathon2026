@@ -111,6 +111,7 @@ export class SupabaseParticipantsStore implements ParticipantsStore {
       p_group_limit: query.limit,
       p_group_offset: query.offset,
       p_member_limit: query.memberLimit,
+      p_member_offset: query.memberOffset,
       p_on_team: query.filters.onTeam,
       p_min_size: query.filters.minSize,
       p_max_size: query.filters.maxSize,

@@ -113,6 +113,52 @@ test('organisers administer participants and teams', async (t) => {
     })
 
     await t.test(
+      'the teamless group pages past its first members',
+      async () => {
+        const head = await request(server)
+          .get(`${participantsPath}?memberLimit=25&memberOffset=0`)
+          .set(organiser)
+        const tail = await request(server)
+          .get(`${participantsPath}?memberLimit=25&memberOffset=25`)
+          .set(organiser)
+        const teamlessHead = head.body.groups.at(-1)
+        const teamlessTail = tail.body.groups.at(-1)
+        assert.equal(teamlessHead.members.length, 25)
+        assert.equal(teamlessTail.members.length, 5)
+        assert.equal(
+          teamlessTail.memberCount,
+          30,
+          'a page of the group still reports the whole group',
+        )
+        assert.equal(
+          teamlessTail.members[0].icName,
+          'Lone 26',
+          'the second page starts where the first ended',
+        )
+      },
+    )
+
+    await t.test(
+      'a teamless offset is clamped and defaults to none',
+      async () => {
+        participants.calls = []
+        await request(server).get(participantsPath).set(organiser)
+        await request(server)
+          .get(`${participantsPath}?memberOffset=-5`)
+          .set(organiser)
+        await request(server)
+          .get(`${participantsPath}?memberOffset=99999999999999999999`)
+          .set(organiser)
+        const [plain, negative, huge] = participants.calls.map(
+          (call) => call.args[0] as { memberOffset: number },
+        )
+        assert.equal(plain!.memberOffset, 0)
+        assert.equal(negative!.memberOffset, 0)
+        assert.equal(huge!.memberOffset, Number.MAX_SAFE_INTEGER)
+      },
+    )
+
+    await t.test(
       'a page never splits a team and the query is clamped',
       async () => {
         participants.calls = []

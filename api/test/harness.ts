@@ -877,7 +877,13 @@ export class MemoryParticipantsStore implements ParticipantsStore {
     return {
       groups: page.map((group) =>
         group.teamId === null
-          ? { ...group, members: group.members.slice(0, 25) }
+          ? {
+              ...group,
+              members: group.members.slice(
+                query.memberOffset,
+                query.memberOffset + query.memberLimit,
+              ),
+            }
           : group,
       ),
       totalGroups: filtered.length,

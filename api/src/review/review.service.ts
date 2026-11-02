@@ -36,9 +36,9 @@ const MAX_LIMIT = 100
 const PARTICIPANTS_PAGE_SIZE = 10
 const MAX_PARTICIPANTS_PAGE_SIZE = 25
 const MAX_SEARCH_LENGTH = 80
-/** How many teamless people a roster page lists before the organiser narrows the search. */
+/** How many teamless people one roster read returns; the caller pages the group with memberOffset. */
 const UNASSIGNED_MEMBER_LIMIT = 25
-/** Ceiling for the export, which needs a whole teamless group in one page. */
+/** Ceiling on the teamless people one read returns, so a whole-group read stays one bounded answer. */
 const MAX_PARTICIPANTS_MEMBER_LIMIT = 500
 /** No team holds more than a handful, so a size bound above this only has to stay meaningful. */
 const MAX_TEAM_SIZE_FILTER = 1000
@@ -112,6 +112,12 @@ export class ReviewService {
           UNASSIGNED_MEMBER_LIMIT,
           1,
           MAX_PARTICIPANTS_MEMBER_LIMIT,
+        ),
+        memberOffset: readNumber(
+          query.memberOffset,
+          0,
+          0,
+          Number.MAX_SAFE_INTEGER,
         ),
         filters: {
           onTeam: readChoice(query.onTeam, ON_TEAM_CHOICES, 'any'),

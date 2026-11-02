@@ -110,6 +110,7 @@ test('organiser administration of participants and teams', async (t) => {
     await apply('admin.sql')
     await apply('participant-email.sql')
     await apply('roster-filters.sql')
+    await apply('roster-member-page.sql')
     await apply('s3-files.sql')
 
     const submittedRow = await scalar(
@@ -171,6 +172,7 @@ test('organiser administration of participants and teams', async (t) => {
       groupOffset = 0,
       memberLimit = 25,
       filters: RosterFilters = {},
+      memberOffset = 0,
     ): Promise<RosterPage> {
       const {
         onTeam = 'any',
@@ -181,12 +183,13 @@ test('organiser administration of participants and teams', async (t) => {
         trackId = null,
       } = filters
       const result = await db.query<{ value: RosterPage }>(
-        'select public.portal_admin_roster($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) as value',
+        'select public.portal_admin_roster($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) as value',
         [
           query,
           groupLimit,
           groupOffset,
           memberLimit,
+          memberOffset,
           onTeam,
           minSize,
           maxSize,
@@ -476,6 +479,29 @@ test('organiser administration of participants and teams', async (t) => {
         assert.equal(page.groups.at(-1)!.members.length, 31)
       },
     )
+
+    await t.test('the teamless group pages from a member offset', async () => {
+      const head = await roster('', 10, 0, 25)
+      const tail = await roster('', 10, 0, 25, {}, 25)
+      const teamlessHead = head.groups.at(-1)!
+      const teamlessTail = tail.groups.at(-1)!
+      assert.equal(teamlessHead.members.length, 25)
+      assert.equal(teamlessTail.members.length, 6)
+      assert.equal(
+        teamlessTail.memberCount,
+        31,
+        'a page of the group still reports the whole group',
+      )
+      const names = [
+        ...head.groups.at(-1)!.members,
+        ...teamlessTail.members,
+      ].map((member) => member.icName)
+      assert.equal(
+        new Set(names).size,
+        31,
+        'the two pages hold 31 different people, with nothing repeated or skipped',
+      )
+    })
 
     await t.test('a participant sees only their own rows', async () => {
       await asUser(leaderA)

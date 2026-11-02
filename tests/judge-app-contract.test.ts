@@ -309,6 +309,20 @@ test('the staff app sends the roster filters the API reads', async (t) => {
     schema.includes('p_member_limit'),
     'roster-filters.sql no longer takes a member cap as p_member_limit',
   )
+
+  const memberPage = read('supabase/schemas/roster-member-page.sql')
+  assert.ok(
+    adminApi.includes('memberOffset'),
+    'the staff app no longer asks for a teamless member offset, which its pager needs',
+  )
+  assert.ok(
+    service.includes('query.memberOffset'),
+    'review.service.ts no longer reads a member offset from query.memberOffset',
+  )
+  assert.ok(
+    memberPage.includes('p_member_offset'),
+    'roster-member-page.sql no longer takes a member offset as p_member_offset',
+  )
 })
 
 test('the staff app reads the institution catalogue the API serves', async (t) => {
