@@ -36,6 +36,15 @@ const MAX_LIMIT = 100
 const PARTICIPANTS_PAGE_SIZE = 10
 const MAX_PARTICIPANTS_PAGE_SIZE = 25
 const MAX_SEARCH_LENGTH = 80
+/** How many teamless people a roster page lists before the organiser narrows the search. */
+const UNASSIGNED_MEMBER_LIMIT = 25
+/** Ceiling for the export, which needs a whole teamless group in one page. */
+const MAX_PARTICIPANTS_MEMBER_LIMIT = 500
+/** No team holds more than a handful, so a size bound above this only has to stay meaningful. */
+const MAX_TEAM_SIZE_FILTER = 1000
+const MAX_TRACK_LENGTH = 40
+const ON_TEAM_CHOICES = ['yes', 'no'] as const
+const ENTRY_STATUS_CHOICES = ['none', 'draft', 'submitted'] as const
 
 @Injectable()
 export class ReviewService {
@@ -98,6 +107,27 @@ export class ReviewService {
         query: search,
         limit,
         offset: page * limit,
+        memberLimit: readNumber(
+          query.memberLimit,
+          UNASSIGNED_MEMBER_LIMIT,
+          1,
+          MAX_PARTICIPANTS_MEMBER_LIMIT,
+        ),
+        filters: {
+          onTeam: readChoice(query.onTeam, ON_TEAM_CHOICES, 'any'),
+          minSize: readOptionalNumber(query.minSize, 1, MAX_TEAM_SIZE_FILTER),
+          maxSize: readOptionalNumber(query.maxSize, 1, MAX_TEAM_SIZE_FILTER),
+          leadersOnly: query.leadersOnly === 'true',
+          entryStatus: readChoice(
+            query.entryStatus,
+            ENTRY_STATUS_CHOICES,
+            'any',
+          ),
+          trackId:
+            typeof query.trackId === 'string'
+              ? query.trackId.trim().slice(0, MAX_TRACK_LENGTH)
+              : null,
+        },
       }),
     )
   }
@@ -232,6 +262,28 @@ function readNumber(
   const parsed = Number.parseInt(String(value ?? ''), 10)
   if (!Number.isInteger(parsed)) return fallback
   return Math.min(Math.max(parsed, min), max)
+}
+
+/** A bound the caller may leave out, where leaving it out means the bound does not apply. */
+function readOptionalNumber(
+  value: unknown,
+  min: number,
+  max: number,
+): number | null {
+  if (value === undefined || value === null) return null
+  if (String(value).trim() === '') return null
+  const parsed = Number.parseInt(String(value), 10)
+  if (!Number.isInteger(parsed)) return null
+  return Math.min(Math.max(parsed, min), max)
+}
+
+/** One value from a fixed vocabulary, or the fallback when the caller sends anything else. */
+function readChoice<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  fallback: T,
+): T {
+  return allowed.includes(value as T) ? (value as T) : fallback
 }
 
 function readDeadline(value: unknown): string | null | undefined {

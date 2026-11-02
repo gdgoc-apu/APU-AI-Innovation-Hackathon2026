@@ -14,9 +14,6 @@ import {
 
 export const PARTICIPANTS_STORE = Symbol('PARTICIPANTS_STORE')
 
-/** How many teamless people one page lists before the organiser has to narrow the search. */
-export const UNASSIGNED_MEMBER_LIMIT = 25
-
 export interface ParticipantsStore {
   roster(token: string, userId: string, query: RosterQuery): Promise<RosterPage>
   updateProfile(
@@ -113,7 +110,13 @@ export class SupabaseParticipantsStore implements ParticipantsStore {
       p_query: query.query,
       p_group_limit: query.limit,
       p_group_offset: query.offset,
-      p_member_limit: UNASSIGNED_MEMBER_LIMIT,
+      p_member_limit: query.memberLimit,
+      p_on_team: query.filters.onTeam,
+      p_min_size: query.filters.minSize,
+      p_max_size: query.filters.maxSize,
+      p_leaders_only: query.filters.leadersOnly,
+      p_entry_status: query.filters.entryStatus,
+      p_track_id: query.filters.trackId,
     })
     if (result.error !== null) throw refusalFrom(result.error)
     return result.data as RosterPage

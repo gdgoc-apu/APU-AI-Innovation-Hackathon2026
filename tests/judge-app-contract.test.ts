@@ -265,6 +265,52 @@ test('the staff app calls the review and role routes the API serves', async (t) 
   )
 })
 
+test('the staff app sends the roster filters the API reads', async (t) => {
+  if (!existsSync(contractFile)) return t.skip(missing[0])
+  const contractSource = readFileSync(contractFile, 'utf8')
+  const adminApi = readFileSync(
+    join(root, '..', 'Judge-Portal/src/lib/adminApi.ts'),
+    'utf8',
+  )
+  const service = read('api/src/review/review.service.ts')
+  const schema = read('supabase/schemas/roster-filters.sql')
+
+  for (const [label, field, parameter] of [
+    ['team membership', 'onTeam', 'p_on_team'],
+    ['smallest team size', 'minSize', 'p_min_size'],
+    ['largest team size', 'maxSize', 'p_max_size'],
+    ['leaders only', 'leadersOnly', 'p_leaders_only'],
+    ['entry status', 'entryStatus', 'p_entry_status'],
+    ['problem statement', 'trackId', 'p_track_id'],
+  ] as const) {
+    assert.ok(
+      contractSource.includes(`${field}:`),
+      `the staff app no longer declares the ${label} filter (${field})`,
+    )
+    assert.ok(
+      service.includes(`query.${field}`),
+      `review.service.ts no longer reads the ${label} filter from query.${field}`,
+    )
+    assert.ok(
+      schema.includes(parameter),
+      `roster-filters.sql no longer takes the ${label} filter as ${parameter}`,
+    )
+  }
+
+  assert.ok(
+    adminApi.includes('memberLimit'),
+    'the staff app no longer asks for a member cap, which an export needs',
+  )
+  assert.ok(
+    service.includes('query.memberLimit'),
+    'review.service.ts no longer reads a member cap from query.memberLimit',
+  )
+  assert.ok(
+    schema.includes('p_member_limit'),
+    'roster-filters.sql no longer takes a member cap as p_member_limit',
+  )
+})
+
 test('the staff app reads the institution catalogue the API serves', async (t) => {
   if (!existsSync(contractFile)) return t.skip(missing[0])
   const { INSTITUTION_ROUTE } = await contract()

@@ -29,10 +29,25 @@ export type RosterPage = {
   withoutTeamTotal: number
 }
 
+/**
+ * What the roster narrows by. A member of each vocabulary is the default, so an untouched filter
+ * object returns the whole roster.
+ */
+export type RosterFilters = {
+  onTeam: 'any' | 'yes' | 'no'
+  minSize: number | null
+  maxSize: number | null
+  leadersOnly: boolean
+  entryStatus: 'any' | 'none' | 'draft' | 'submitted'
+  trackId: string | null
+}
+
 export type RosterQuery = {
   query: string
   limit: number
   offset: number
+  memberLimit: number
+  filters: RosterFilters
 }
 
 /** The profile fields an organiser may correct, which are exactly the ones a participant types. */

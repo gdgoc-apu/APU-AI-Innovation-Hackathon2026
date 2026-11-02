@@ -109,6 +109,7 @@ test('organiser administration of participants and teams', async (t) => {
     `)
     await apply('admin.sql')
     await apply('participant-email.sql')
+    await apply('roster-filters.sql')
     await apply('s3-files.sql')
 
     const submittedRow = await scalar(
@@ -155,15 +156,44 @@ test('organiser administration of participants and teams', async (t) => {
       })
     }
 
+    type RosterFilters = {
+      onTeam?: 'any' | 'yes' | 'no'
+      minSize?: number | null
+      maxSize?: number | null
+      leadersOnly?: boolean
+      entryStatus?: 'any' | 'none' | 'draft' | 'submitted'
+      trackId?: string | null
+    }
+
     async function roster(
       query = '',
       groupLimit = 10,
       groupOffset = 0,
       memberLimit = 25,
+      filters: RosterFilters = {},
     ): Promise<RosterPage> {
+      const {
+        onTeam = 'any',
+        minSize = null,
+        maxSize = null,
+        leadersOnly = false,
+        entryStatus = 'any',
+        trackId = null,
+      } = filters
       const result = await db.query<{ value: RosterPage }>(
-        'select public.portal_admin_roster($1, $2, $3, $4) as value',
-        [query, groupLimit, groupOffset, memberLimit],
+        'select public.portal_admin_roster($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) as value',
+        [
+          query,
+          groupLimit,
+          groupOffset,
+          memberLimit,
+          onTeam,
+          minSize,
+          maxSize,
+          leadersOnly,
+          entryStatus,
+          trackId,
+        ],
       )
       return result.rows[0]!.value
     }
@@ -279,6 +309,173 @@ test('organiser administration of participants and teams', async (t) => {
       const quote = await roster("'")
       assert.deepEqual(quote.groups, [])
     })
+
+    await t.test('the roster filters by team membership', async () => {
+      const teamsOnly = await roster('', 10, 0, 25, { onTeam: 'yes' })
+      assert.deepEqual(
+        teamsOnly.groups.map((group) => group.teamName),
+        ['Alpha Builders', 'Beta Works', 'Gamma Lab'],
+      )
+      assert.equal(teamsOnly.withoutTeamTotal, 0)
+      assert.equal(teamsOnly.totalGroups, 3)
+      assert.equal(teamsOnly.totalMembers, 7)
+
+      const teamlessOnly = await roster('', 10, 0, 25, { onTeam: 'no' })
+      assert.deepEqual(
+        teamlessOnly.groups.map((group) => group.teamName),
+        ['No team yet'],
+      )
+      assert.equal(teamlessOnly.totalTeams, 0)
+      assert.equal(teamlessOnly.totalGroups, 1)
+      assert.equal(teamlessOnly.withoutTeamTotal, 31)
+    })
+
+    await t.test('the roster filters teams by size', async () => {
+      const atLeastThree = await roster('', 10, 0, 25, { minSize: 3 })
+      assert.deepEqual(
+        atLeastThree.groups.map((group) => group.teamName),
+        ['Alpha Builders', 'No team yet'],
+      )
+      assert.equal(atLeastThree.totalTeams, 1)
+
+      const atMostTwo = await roster('', 10, 0, 25, { maxSize: 2 })
+      assert.deepEqual(
+        atMostTwo.groups.map((group) => group.teamName),
+        ['Beta Works', 'Gamma Lab', 'No team yet'],
+      )
+      assert.equal(atMostTwo.totalTeams, 2)
+
+      const exactlyTwo = await roster('', 10, 0, 25, {
+        minSize: 2,
+        maxSize: 2,
+      })
+      assert.deepEqual(
+        exactlyTwo.groups.map((group) => group.teamName),
+        ['Beta Works', 'Gamma Lab', 'No team yet'],
+      )
+    })
+
+    await t.test(
+      'leaders only lists one row per team and keeps the true size',
+      async () => {
+        const page = await roster('', 10, 0, 25, { leadersOnly: true })
+        assert.deepEqual(
+          page.groups.map((group) => group.teamName),
+          ['Alpha Builders', 'Beta Works', 'Gamma Lab'],
+        )
+        assert.deepEqual(
+          page.groups.map((group) => group.memberCount),
+          [3, 2, 2],
+        )
+        for (const group of page.groups) {
+          assert.equal(group.members.length, 1, group.teamName)
+          assert.equal(group.members[0]!.isLeader, true, group.teamName)
+        }
+        assert.equal(page.totalMembers, 3)
+        assert.equal(page.withoutTeamTotal, 0)
+        assert.equal(page.totalGroups, 3)
+      },
+    )
+
+    await t.test('a size filter is not changed by leaders only', async () => {
+      const page = await roster('', 10, 0, 25, {
+        minSize: 3,
+        leadersOnly: true,
+      })
+      assert.deepEqual(
+        page.groups.map((group) => group.teamName),
+        ['Alpha Builders'],
+      )
+      assert.equal(page.groups[0]!.members.length, 1)
+      assert.equal(page.groups[0]!.memberCount, 3)
+    })
+
+    await t.test('the roster filters by entry status', async () => {
+      const none = await roster('', 10, 0, 25, { entryStatus: 'none' })
+      assert.deepEqual(
+        none.groups.map((group) => group.teamName),
+        ['Gamma Lab'],
+      )
+      assert.equal(none.withoutTeamTotal, 0)
+
+      const draft = await roster('', 10, 0, 25, { entryStatus: 'draft' })
+      assert.deepEqual(
+        draft.groups.map((group) => group.teamName),
+        ['Alpha Builders'],
+      )
+
+      const submitted = await roster('', 10, 0, 25, {
+        entryStatus: 'submitted',
+      })
+      assert.deepEqual(
+        submitted.groups.map((group) => group.teamName),
+        ['Beta Works'],
+      )
+    })
+
+    await t.test('the roster filters by the problem statement', async () => {
+      const campus = await roster('', 10, 0, 25, { trackId: 'campus' })
+      assert.deepEqual(
+        campus.groups.map((group) => group.teamName),
+        ['Alpha Builders'],
+      )
+      assert.equal(campus.groups[0]!.trackId, 'campus')
+
+      const missing = await roster('', 10, 0, 25, { trackId: 'nobody' })
+      assert.deepEqual(missing.groups, [])
+
+      await db.exec('reset role')
+      await db.exec(
+        `update public.portal_teams set track_id = '' where name = 'Gamma Lab'`,
+      )
+      const unchosen = await roster('', 10, 0, 25, { trackId: '' })
+      assert.deepEqual(
+        unchosen.groups.map((group) => group.teamName),
+        ['Gamma Lab'],
+      )
+      await db.exec(
+        `update public.portal_teams set track_id = 'human' where name = 'Gamma Lab'`,
+      )
+      await asUser(organiser)
+    })
+
+    await t.test(
+      'a filter value outside its vocabulary behaves like the default',
+      async () => {
+        const unknown: RosterFilters[] = [
+          { onTeam: 'maybe' as 'yes' },
+          { entryStatus: 'pending' as 'draft' },
+        ]
+        for (const filters of unknown) {
+          const page = await roster('', 10, 0, 25, filters)
+          assert.equal(page.totalGroups, 4, JSON.stringify(filters))
+          assert.equal(page.totalTeams, 3, JSON.stringify(filters))
+        }
+      },
+    )
+
+    await t.test('filters compose with the search', async () => {
+      const byMember = await roster('member b1', 10, 0, 25, {
+        onTeam: 'yes',
+        entryStatus: 'submitted',
+      })
+      assert.deepEqual(
+        byMember.groups.map((group) => group.teamName),
+        ['Beta Works'],
+      )
+
+      const teamless = await roster('lone', 10, 0, 25, { onTeam: 'no' })
+      assert.equal(teamless.withoutTeamTotal, 30)
+      assert.equal(teamless.groups[0]!.members.length, 25)
+    })
+
+    await t.test(
+      'the teamless group lists past the old member cap',
+      async () => {
+        const page = await roster('', 10, 0, 40)
+        assert.equal(page.groups.at(-1)!.members.length, 31)
+      },
+    )
 
     await t.test('a participant sees only their own rows', async () => {
       await asUser(leaderA)
