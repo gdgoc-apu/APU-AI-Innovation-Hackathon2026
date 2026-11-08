@@ -26,7 +26,7 @@ Organised by APU School of Technology, with GDGOC APU supporting event coordinat
 IMPORTANT DATES
 • 3 November, 6:00–9:00 PM MYT: Briefing and Gemini training
 • 8 November, 11:59 PM MYT: Hackathon registration closes
-• 10 November, 11:59 PM MYT: Prototype submission deadline
+• 13 November, 12:00 PM (noon) MYT: Prototype submission deadline
 • 11 to 14 November: Submission assessment
 • 15 November: Top 5 announcement
 

@@ -121,7 +121,7 @@ export const tracks: readonly Track[] = [
   },
 ]
 export const registrationDeadline = '2026-11-08T23:59:00+08:00'
-export const submissionDeadline = '2026-11-10T23:59:00+08:00'
+export const submissionDeadline = '2026-11-13T12:00:00+08:00'
 export const teamSize = { min: 2, max: 5 } as const
 
 export const milestones: readonly Milestone[] = [
@@ -154,17 +154,17 @@ export const milestones: readonly Milestone[] = [
   },
   {
     id: 'submission',
-    date: '10 Nov',
+    date: '13 Nov',
     dateTime: submissionDeadline,
-    time: '11:59 PM (MYT)',
+    time: '12:00 PM (MYT)',
     title: 'Prototype submission deadline',
     description: "Submit your team's working prototype for assessment.",
     category: 'Deadline',
   },
   {
     id: 'assessment',
-    date: '11–14 Nov',
-    dateTime: '2026-11-11',
+    date: '13–14 Nov',
+    dateTime: '2026-11-13',
     end: '2026-11-14',
     title: 'Submission assessment',
     description: 'Every submitted prototype is reviewed and scored.',
@@ -192,13 +192,13 @@ export const timelinePhases: readonly TimelinePhase[] = [
     id: 'build',
     label: 'Briefing & build',
     start: '2026-11-03',
-    end: '2026-11-10',
+    end: '2026-11-13',
     color: 'yellow',
   },
   {
     id: 'judging',
     label: 'Judging & results',
-    start: '2026-11-11',
+    start: '2026-11-13',
     end: '2026-11-15',
     color: 'green',
   },
@@ -249,13 +249,13 @@ export const faqs: readonly FAQItem[] = [
     id: 'judging',
     question: 'How will projects be judged?',
     answer:
-      'Judging criteria will be released soon. Assessment is scheduled for 11–14 November, with the top-five announcement on 15 November. Follow the community channels for the published criteria.',
+      'Judging criteria will be released soon. Assessment is scheduled for 13–14 November, with the top-five announcement on 15 November. Follow the community channels for the published criteria.',
   },
   {
     id: 'deadlines',
     question: 'When do registration and submissions close?',
     answer:
-      'Registration closes on 8 November 2026 at 11:59 PM Malaysia time (MYT). The published prototype submission deadline is 10 November 2026 at 11:59 PM MYT. The workspace shows the submission window currently enforced by the organisers.',
+      'Registration closes on 8 November 2026 at 11:59 PM Malaysia time (MYT). The published prototype submission deadline is 13 November 2026 at 12:00 PM (noon) MYT. The workspace shows the submission window currently enforced by the organisers.',
   },
 ]
 export const benefits = [

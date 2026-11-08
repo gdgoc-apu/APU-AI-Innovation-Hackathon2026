@@ -19,7 +19,7 @@ Astro diagnostics, scoped ESLint/Prettier, and portal validation tests. Browser 
 
 1. Confirm eligibility and publish it once settled. The registration form requires Google sign-in; no private form content was inferred.
 2. Paste docs/registration-confirmation-message.md into the Google Form confirmation settings, including the production website link when known.
-3. In organiser review, confirm the saved deadline matches 10 November 2026 at 11:59 PM MYT and the intended submission-window switch. The live database has not been changed by these repository edits.
+3. In organiser review, confirm the saved deadline matches 13 November 2026 at 12:00 PM (noon) MYT and the intended submission-window switch. The live database has not been changed by these repository edits.
 4. Run the following with real test accounts on desktop and a phone. Automated mocks do not prove live Google OAuth, email delivery, storage policies, or configured project settings.
 
 | Rehearsal                         | Expected result                                                                            |

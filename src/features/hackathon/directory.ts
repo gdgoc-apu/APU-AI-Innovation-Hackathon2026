@@ -93,6 +93,6 @@ export const participationDetails = [
   {
     title: 'Judging',
     description:
-      'Judging criteria will be released soon. Assessment is scheduled for 11–14 November, followed by the top-five announcement on 15 November. Follow the community channels for the criteria.',
+      'Judging criteria will be released soon. Assessment is scheduled for 13–14 November, followed by the top-five announcement on 15 November. Follow the community channels for the criteria.',
   },
 ] as const

@@ -431,13 +431,13 @@ async function run() {
     await j.getByRole('button', { name: 'Use published deadline' }).click()
     assert.equal(
       await j.getByLabel('Deadline (Malaysia time)').inputValue(),
-      '2026-11-10T23:59',
+      '2026-11-13T12:00',
     )
     await j.getByRole('button', { name: 'Save submission window' }).click()
     await j.getByText('Submission window updated.', { exact: true }).waitFor()
     assert.equal(
       Date.parse(joinedState.settings.deadline),
-      Date.parse('2026-11-10T23:59:00+08:00'),
+      Date.parse('2026-11-13T12:00:00+08:00'),
     )
     await joined.close()
     const publicContext = await browser.newContext({

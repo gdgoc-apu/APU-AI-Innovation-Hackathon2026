@@ -62,8 +62,8 @@ Published milestones:
 
 - Registration opens 26 October and closes 8 November 2026, 11:59 PM MYT
 - Problem statement briefing and Gemini training: 3 November, 6:00–9:00 PM MYT
-- Prototype submission deadline: 10 November 2026, 11:59 PM MYT
-- Assessment: 11–14 November; top five announced 15 November
+- Prototype submission deadline: 13 November 2026, 12:00 PM (noon) MYT
+- Assessment: 13–14 November; top five announced 15 November
 
 Registration is open and happens in the team workspace (`/portal/`). Teams are 2–5 people, including the leader. Judging criteria are not published yet.
 

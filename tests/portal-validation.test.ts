@@ -19,7 +19,7 @@ test('the published submission milestone and Malaysia-time settings input agree'
     milestones.find((item) => item.id === 'submission')?.dateTime,
     submissionDeadline,
   )
-  assert.equal(malaysiaDateTimeInput(submissionDeadline), '2026-11-10T23:59')
+  assert.equal(malaysiaDateTimeInput(submissionDeadline), '2026-11-13T12:00')
   assert.equal(
     malaysiaDateTimeInput('2026-11-10T15:59:00Z'),
     '2026-11-10T23:59',
