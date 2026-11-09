@@ -8,3 +8,4 @@ dist/
 .scratch/
 api/dist/
 .playwright-mcp/
+scripts/admin-signin-link.ts
