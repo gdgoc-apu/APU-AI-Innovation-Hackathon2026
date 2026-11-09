@@ -24,19 +24,5 @@ export function getPortalClient(): PortalClient | null {
       autoRefreshToken: true,
     },
   })
-  // TEMPORARY (revert after use): accept an admin-generated sign-in link, whose tokens
-  // arrive in the URL fragment instead of as a PKCE code.
-  const fragment = new URLSearchParams(window.location.hash.slice(1))
-  const accessToken = fragment.get('access_token')
-  const refreshToken = fragment.get('refresh_token')
-  if (accessToken && refreshToken) {
-    // Remove the tokens from the address bar so they aren't kept in history.
-    history.replaceState(null, '', window.location.pathname + window.location.search)
-    void client.auth
-      .setSession({ access_token: accessToken, refresh_token: refreshToken })
-      .then(({ error }) => {
-        if (error) console.error('Admin sign-in link failed:', error.message)
-      })
-  }
   return client
 }
