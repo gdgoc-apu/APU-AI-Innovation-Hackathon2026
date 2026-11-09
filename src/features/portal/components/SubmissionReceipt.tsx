@@ -69,6 +69,7 @@ export function SubmissionReceipt({
           [
             ['Repository', entry.repository_url],
             ['Demo', entry.demo_url],
+            ['Website', entry.website_url],
           ] as const
         ).map(([label, url]) =>
           isHttpsUrl(url) ? (

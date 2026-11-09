@@ -28,6 +28,7 @@ function draftFrom(entry: Submission | null): SubmissionDraft {
         summary: entry.summary,
         repository_url: entry.repository_url,
         demo_url: entry.demo_url,
+        website_url: entry.website_url,
       }
     : { ...emptyDraft }
 }
@@ -214,6 +215,13 @@ export function SubmissionForm({
           .length && !!draft.repository_url,
     },
     {
+      label: 'HTTPS deployed website demo URL',
+      href: '#website',
+      complete:
+        !validateDraft({ ...emptyDraft, website_url: draft.website_url })
+          .length && !!draft.website_url,
+    },
+    {
       label: 'Pitch deck attached',
       href: '#pitch-deck',
       complete: !!saved?.deck_path,
@@ -371,6 +379,26 @@ export function SubmissionForm({
               Use an HTTPS link to GitHub, GitLab or Bitbucket. If the
               repository is private, arrange reviewer access with the
               organisers.
+            </span>
+          </div>
+          <div className="text-sm font-medium">
+            <label htmlFor="website">Deployed website demo URL</label>
+            <input
+              id="website"
+              type="url"
+              value={draft.website_url}
+              onChange={(e) => change('website_url', e.target.value)}
+              maxLength={500}
+              placeholder="https://your-project.vercel.app"
+              aria-describedby="website-help"
+              className={inputStyle}
+            />
+            <span
+              id="website-help"
+              className="mt-2 block text-xs font-normal text-ink/65"
+            >
+              Use an HTTPS link where judges can try your live project. You can
+              leave this empty while drafting; it is required to submit.
             </span>
           </div>
           <label className="block text-sm font-medium" htmlFor="demo">

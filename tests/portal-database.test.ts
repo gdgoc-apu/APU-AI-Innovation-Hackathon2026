@@ -53,6 +53,12 @@ test('database ownership, organiser access, deadline, finalization, and storage 
         'utf8',
       ),
     )
+    await db.exec(
+      await readFile(
+        new URL('../supabase/schemas/website-url.sql', import.meta.url),
+        'utf8',
+      ),
+    )
     await db.query('insert into public.portal_organizers values ($1)', [
       organizer,
     ])
@@ -229,6 +235,24 @@ test('database ownership, organiser access, deadline, finalization, and storage 
             fileA,
             captainA,
           ],
+        )
+        // The deployed website is optional in a draft but required to submit.
+        await assert.rejects(
+          db.query(
+            "update public.submissions set status = 'submitted' where owner_id = $1",
+            [captainA],
+          ),
+          /website/,
+        )
+        await assert.rejects(
+          db.query(
+            'update public.submissions set website_url = $1 where owner_id = $2',
+            ['http://campus-ai.example.com', captainA],
+          ),
+        )
+        await db.query(
+          'update public.submissions set website_url = $1 where owner_id = $2',
+          ['https://campus-ai.example.com', captainA],
         )
         const version = await db.query<{ version: number }>(
           'select version from public.submissions where owner_id = $1',

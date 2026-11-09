@@ -377,6 +377,7 @@ export type SubmissionDraftFields = {
   summary: string
   repository_url: string
   demo_url: string
+  website_url: string
 }
 
 export const emptySubmissionDraft: SubmissionDraftFields = {
@@ -386,6 +387,7 @@ export const emptySubmissionDraft: SubmissionDraftFields = {
   summary: '',
   repository_url: '',
   demo_url: '',
+  website_url: '',
 }
 
 /** Hosts a team may submit its code from. */
@@ -446,6 +448,14 @@ export function validateSubmissionDraft(
     (draft.demo_url.length > 500 || videoLinkProblem(draft.demo_url) !== null)
   )
     errors.push(`${videoLink.label} must be a YouTube or Google Drive link.`)
+  // Any host is fine for a deployed site; the database checks the same HTTPS shape and bound.
+  if (
+    draft.website_url &&
+    (!isHttpsUrl(draft.website_url) || draft.website_url.length > 500)
+  )
+    errors.push(
+      'Deployed website demo URL must be an HTTPS link of at most 500 characters, without login credentials.',
+    )
   if (final) {
     if (draft.team_name.trim().length < 2)
       errors.push('Enter a team name of at least 2 characters.')
@@ -455,6 +465,7 @@ export function validateSubmissionDraft(
     if (draft.summary.trim().length < 50)
       errors.push('Write a project summary of at least 50 characters.')
     if (!draft.repository_url) errors.push('Add your HTTPS repository link.')
+    if (!draft.website_url) errors.push('Add your deployed website demo URL.')
   }
   return errors
 }

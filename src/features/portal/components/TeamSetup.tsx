@@ -13,6 +13,9 @@ import {
 import { trackOptions } from '../validation'
 import { inputStyle, Notice, PortalButton } from './PortalUI'
 
+const registrationClosedHint =
+  'Team registrations are over. You can still join a team with your leader’s invite link.'
+
 export function TeamSetup({
   client,
   institution,
@@ -23,9 +26,8 @@ export function TeamSetup({
   onComplete: () => void
 }) {
   const [invite, setInvite] = useState(captureInvite)
-  const [mode, setMode] = useState<'create' | 'join'>(() =>
-    invite ? 'join' : 'create',
-  )
+  // Team registration is closed: always start on joining. Creating is disabled below.
+  const [mode, setMode] = useState<'create' | 'join'>('join')
   const [track, setTrack] = useState('')
   const [teamName, setTeamName] = useState('')
   const [pending, setPending] = useState(false)
@@ -103,18 +105,19 @@ export function TeamSetup({
         role="group"
         aria-label="Team setup options"
       >
-        <PortalButton
-          type="button"
-          variant={mode === 'create' ? 'primary' : 'secondary'}
-          aria-pressed={mode === 'create'}
-          disabled={pending}
-          onClick={() => {
-            setMode('create')
-            setError('')
-          }}
-        >
-          Create a team
-        </PortalButton>
+        {/* Wrapper carries the tooltip: disabled buttons don't reliably show their own. */}
+        <span className="flex" title={registrationClosedHint}>
+          <PortalButton
+            type="button"
+            variant="secondary"
+            aria-pressed={false}
+            aria-description={registrationClosedHint}
+            disabled
+            className="flex-1"
+          >
+            Create a team
+          </PortalButton>
+        </span>
         <PortalButton
           type="button"
           variant={mode === 'join' ? 'primary' : 'secondary'}

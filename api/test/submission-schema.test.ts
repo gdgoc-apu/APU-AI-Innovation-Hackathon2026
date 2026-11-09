@@ -34,6 +34,7 @@ const draft = {
   summary: '',
   repository_url: '',
   demo_url: '',
+  website_url: '',
 }
 
 const unknownColumn = {

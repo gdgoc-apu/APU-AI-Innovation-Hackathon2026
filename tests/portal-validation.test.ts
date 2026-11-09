@@ -30,22 +30,34 @@ test('the published submission milestone and Malaysia-time settings input agree'
 
 test('drafts can be incomplete but final entries require the project fields', () => {
   assert.deepEqual(validateDraft(emptyDraft), [])
-  assert.equal(validateDraft(emptyDraft, true).length, 5)
+  assert.equal(validateDraft(emptyDraft, true).length, 6)
+  const complete = {
+    ...emptyDraft,
+    team_name: 'Team A',
+    project_title: 'Campus AI',
+    track_id: 'human',
+    summary:
+      'A working prototype that helps students navigate their campus more easily.',
+    repository_url: 'https://github.com/team/project',
+    website_url: 'https://campus-ai.example.com',
+  }
+  assert.deepEqual(validateDraft(complete, true), [])
+  assert.deepEqual(validateDraft({ ...complete, website_url: '' }, true), [
+    'Add your deployed website demo URL.',
+  ])
+})
+test('a deployed website link may be empty in a draft but must be HTTPS', () => {
+  assert.deepEqual(validateDraft({ ...emptyDraft, website_url: '' }), [])
   assert.deepEqual(
-    validateDraft(
-      {
-        ...emptyDraft,
-        team_name: 'Team A',
-        project_title: 'Campus AI',
-        track_id: 'human',
-        summary:
-          'A working prototype that helps students navigate their campus more easily.',
-        repository_url: 'https://github.com/team/project',
-      },
-      true,
-    ),
+    validateDraft({ ...emptyDraft, website_url: 'https://any-host.app/' }),
     [],
   )
+  for (const url of [
+    'http://campus-ai.example.com',
+    'not a link',
+    `https://example.com/${'x'.repeat(500)}`,
+  ])
+    assert.equal(validateDraft({ ...emptyDraft, website_url: url }).length, 1)
 })
 test('rejects executable, insecure, and credential-bearing links', () => {
   for (const url of [
