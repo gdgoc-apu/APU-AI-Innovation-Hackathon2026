@@ -5,6 +5,7 @@ import type { SubmissionFields } from '../../shared/portal/field-rules'
 import type { ReviewEntry, RegistrationMember } from '../src/review/review'
 import {
   buildApp,
+  MemoryJudgeStore,
   MemoryReviewStore,
   OTHER_USER_ID,
   sessionToken,
@@ -34,12 +35,25 @@ function submission(
   }
 }
 
-function entry(teamName: string, status: 'draft' | 'submitted'): ReviewEntry {
+function entry(
+  teamName: string,
+  status: 'draft' | 'submitted',
+  id: string,
+): ReviewEntry {
   return {
-    submission: submission({ status }),
+    submission: submission({ id, status }),
     teamName,
     trackId: 'campus',
     memberCount: 2,
+    shortlist: null,
+    scores: {
+      staffScore: null,
+      staffCount: 0,
+      judgeScore: null,
+      judgeCount: 0,
+      organiserScore: null,
+      organiserCount: 0,
+    },
   }
 }
 
@@ -59,8 +73,8 @@ function member(name: string, whatsapp: string): RegistrationMember {
 test('organisers review registrations, participants cannot', async (t) => {
   const review = new MemoryReviewStore()
   review.entryRows = [
-    entry('Quiet Builders', 'draft'),
-    entry('Loud Ones', 'submitted'),
+    entry('Quiet Builders', 'draft', '11111111-1111-4111-8111-111111111111'),
+    entry('Loud Ones', 'submitted', '22222222-2222-4222-8222-222222222222'),
   ]
   review.registrationsData = {
     teams: [
@@ -73,7 +87,15 @@ test('organisers review registrations, participants cannot', async (t) => {
     ],
     withoutTeam: [member('Lone', '+60199999999')],
   }
-  const app = await buildApp(undefined, undefined, undefined, undefined, review)
+  const judge = new MemoryJudgeStore()
+  const app = await buildApp(
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    review,
+    judge,
+  )
   const server = app.getHttpServer()
   const organiser = { Authorization: `Bearer ${sessionToken()}` }
   const participant = {
@@ -144,41 +166,238 @@ test('organisers review registrations, participants cannot', async (t) => {
       assert.equal(response.status, 403)
     })
 
-    await t.test('the window round-trips on the server clock', async () => {
-      const before = await request(server)
-        .get('/v1/review/window')
-        .set(organiser)
-      assert.equal(before.status, 200)
-      assert.equal(before.body.submissionsOpen, true)
+    await t.test(
+      'an organiser shortlists and un-shortlists, and the entry says so',
+      async () => {
+        const id = review.entryRows[1]!.submission.id
 
-      const saved = await request(server)
-        .put('/v1/review/window')
-        .set(organiser)
-        .send({ submissionsOpen: false, deadline: '2026-11-08T15:59:00Z' })
-      assert.equal(saved.status, 200)
-      assert.equal(saved.body.submissionsOpen, false)
-      assert.equal(saved.body.deadline, '2026-11-08T15:59:00.000Z')
+        const added = await request(server)
+          .put(`/v1/review/shortlist/${id}`)
+          .set(organiser)
+        assert.equal(added.status, 200)
+        assert.equal(added.body.source, 'organiser')
+        assert.ok(added.body.at, 'a shortlisted entry says when')
 
-      const cleared = await request(server)
-        .put('/v1/review/window')
+        const again = await request(server)
+          .put(`/v1/review/shortlist/${id}`)
+          .set(organiser)
+        assert.equal(again.status, 200)
+        assert.equal(
+          again.body.at,
+          added.body.at,
+          'a repeat add must leave the row it already found',
+        )
+
+        const listed = await request(server)
+          .get('/v1/review/entries')
+          .set(organiser)
+        const listedEntry = listed.body.entries.find(
+          (row: { submission: { id: string } }) => row.submission.id === id,
+        )
+        assert.deepEqual(listedEntry.shortlist, {
+          source: 'organiser',
+          at: added.body.at,
+        })
+
+        const removed = await request(server)
+          .delete(`/v1/review/shortlist/${id}`)
+          .set(organiser)
+        assert.equal(removed.status, 204)
+        assert.equal(removed.text, '')
+
+        const twice = await request(server)
+          .delete(`/v1/review/shortlist/${id}`)
+          .set(organiser)
+        assert.equal(twice.status, 204, 'a second delete is still no content')
+
+        const after = await request(server)
+          .get('/v1/review/entries')
+          .set(organiser)
+        const cleared = after.body.entries.find(
+          (row: { submission: { id: string } }) => row.submission.id === id,
+        )
+        assert.equal(cleared.shortlist, null)
+      },
+    )
+
+    await t.test('the entries carry served scores as numbers', async () => {
+      review.entryRows[1]!.scores = {
+        staffScore: 9.17,
+        staffCount: 3,
+        judgeScore: 9,
+        judgeCount: 2,
+        organiserScore: 9.5,
+        organiserCount: 1,
+      }
+
+      const listed = await request(server)
+        .get('/v1/review/entries')
+        .set(organiser)
+      const served = listed.body.entries.find(
+        (row: { submission: { id: string } }) =>
+          row.submission.id === review.entryRows[1]!.submission.id,
+      )
+      assert.deepEqual(served.scores, {
+        staffScore: 9.17,
+        staffCount: 3,
+        judgeScore: 9,
+        judgeCount: 2,
+        organiserScore: 9.5,
+        organiserCount: 1,
+      })
+      assert.equal(typeof served.scores.staffScore, 'number')
+      assert.equal(typeof served.scores.judgeScore, 'number')
+    })
+
+    await t.test('only an organiser may shortlist', async () => {
+      const id = review.entryRows[1]!.submission.id
+      const judgeCaller = {
+        Authorization: `Bearer ${sessionToken('judge-only-user')}`,
+      }
+      judge.judgeIds.add('judge-only-user')
+
+      for (const caller of [participant, judgeCaller]) {
+        assert.equal(
+          (await request(server).put(`/v1/review/shortlist/${id}`).set(caller))
+            .status,
+          403,
+        )
+        assert.equal(
+          (
+            await request(server)
+              .delete(`/v1/review/shortlist/${id}`)
+              .set(caller)
+          ).status,
+          403,
+        )
+      }
+    })
+
+    await t.test('a draft or unknown entry is not shortlisted', async () => {
+      for (const id of [
+        review.entryRows[0]!.submission.id,
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        'not-a-uuid',
+      ]) {
+        const added = await request(server)
+          .put(`/v1/review/shortlist/${id}`)
+          .set(organiser)
+        assert.equal(added.status, 404, `${id} was shortlisted`)
+        assert.equal(added.body.code, 'entry_not_found')
+
+        const removed = await request(server)
+          .delete(`/v1/review/shortlist/${id}`)
+          .set(organiser)
+        assert.equal(removed.status, 404)
+      }
+    })
+
+    await t.test(
+      'the settings round-trip with the auto-shortlist rule',
+      async () => {
+        review.minimumScores = 3
+
+        const before = await request(server)
+          .get('/v1/review/settings')
+          .set(organiser)
+        assert.equal(before.status, 200)
+        assert.equal(before.body.submissionsOpen, true)
+        assert.equal(before.body.autoShortlist.enabled, true)
+        assert.equal(before.body.autoShortlist.threshold, 9)
+        assert.equal(
+          before.body.autoShortlist.minimumScores,
+          3,
+          'the score minimum is served by the store, not written into the API',
+        )
+
+        const saved = await request(server)
+          .put('/v1/review/settings')
+          .set(organiser)
+          .send({
+            submissionsOpen: false,
+            deadline: '2026-11-08T15:59:00Z',
+            autoShortlist: { enabled: false, threshold: 8.75 },
+          })
+        assert.equal(saved.status, 200)
+        assert.equal(saved.body.submissionsOpen, false)
+        assert.equal(saved.body.deadline, '2026-11-08T15:59:00.000Z')
+        assert.equal(saved.body.autoShortlist.enabled, false)
+        assert.equal(saved.body.autoShortlist.threshold, 8.75)
+        assert.equal(saved.body.autoShortlist.minimumScores, 3)
+
+        const cleared = await request(server)
+          .put('/v1/review/settings')
+          .set(organiser)
+          .send({
+            submissionsOpen: true,
+            deadline: null,
+            autoShortlist: { enabled: true, threshold: 10 },
+          })
+        assert.equal(cleared.status, 200)
+        assert.equal(cleared.body.deadline, null)
+        assert.equal(cleared.body.autoShortlist.threshold, 10)
+      },
+    )
+
+    await t.test('a nonsense threshold is refused', async () => {
+      for (const threshold of [undefined, 'high', 0.99, 10.01, 9.055, null]) {
+        const response = await request(server)
+          .put('/v1/review/settings')
+          .set(organiser)
+          .send({
+            submissionsOpen: true,
+            deadline: null,
+            autoShortlist: { enabled: true, threshold },
+          })
+        assert.equal(
+          response.status,
+          422,
+          `a threshold of ${String(threshold)} was accepted`,
+        )
+        assert.equal(
+          response.body.problems?.[0]?.field,
+          'autoShortlist.threshold',
+        )
+      }
+
+      const missing = await request(server)
+        .put('/v1/review/settings')
         .set(organiser)
         .send({ submissionsOpen: true, deadline: null })
-      assert.equal(cleared.status, 200)
-      assert.equal(cleared.body.deadline, null)
+      assert.equal(missing.status, 422)
+      assert.equal(missing.body.problems?.[0]?.field, 'autoShortlist.threshold')
+
+      const noSwitch = await request(server)
+        .put('/v1/review/settings')
+        .set(organiser)
+        .send({
+          submissionsOpen: true,
+          deadline: null,
+          autoShortlist: { threshold: 9 },
+        })
+      assert.equal(noSwitch.status, 422)
+      assert.equal(noSwitch.body.problems?.[0]?.field, 'autoShortlist.enabled')
     })
 
     await t.test('a nonsense window is refused', async () => {
       const missing = await request(server)
-        .put('/v1/review/window')
+        .put('/v1/review/settings')
         .set(organiser)
-        .send({ deadline: null })
+        .send({
+          deadline: null,
+          autoShortlist: { enabled: true, threshold: 9 },
+        })
       assert.equal(missing.status, 422)
-      assert.equal(missing.body.code, 'invalid_window')
+      assert.equal(missing.body.code, 'invalid_settings')
 
       const badDate = await request(server)
-        .put('/v1/review/window')
+        .put('/v1/review/settings')
         .set(organiser)
-        .send({ submissionsOpen: true, deadline: 'next tuesday' })
+        .send({
+          submissionsOpen: true,
+          deadline: 'next tuesday',
+          autoShortlist: { enabled: true, threshold: 9 },
+        })
       assert.equal(badDate.status, 422)
       assert.equal(
         badDate.body.message,
@@ -186,12 +405,55 @@ test('organisers review registrations, participants cannot', async (t) => {
       )
     })
 
-    await t.test('a participant cannot change the window', async () => {
-      const response = await request(server)
-        .put('/v1/review/window')
-        .set(participant)
-        .send({ submissionsOpen: false, deadline: null })
-      assert.equal(response.status, 403)
+    await t.test(
+      'only an organiser reads or changes the settings',
+      async () => {
+        const judgeCaller = {
+          Authorization: `Bearer ${sessionToken('judge-only-user')}`,
+        }
+        judge.judgeIds.add('judge-only-user')
+        const outsider = {
+          Authorization: `Bearer ${sessionToken('no-role-user')}`,
+        }
+        const body = {
+          submissionsOpen: false,
+          deadline: null,
+          autoShortlist: { enabled: true, threshold: 9 },
+        }
+
+        for (const caller of [participant, judgeCaller, outsider]) {
+          assert.equal(
+            (await request(server).get('/v1/review/settings').set(caller))
+              .status,
+            403,
+          )
+          assert.equal(
+            (
+              await request(server)
+                .put('/v1/review/settings')
+                .set(caller)
+                .send(body)
+            ).status,
+            403,
+          )
+        }
+      },
+    )
+
+    await t.test('the old window path is gone', async () => {
+      assert.equal(
+        (await request(server).get('/v1/review/window').set(organiser)).status,
+        404,
+      )
+      assert.equal(
+        (
+          await request(server)
+            .put('/v1/review/window')
+            .set(organiser)
+            .send({ submissionsOpen: true, deadline: null })
+        ).status,
+        404,
+      )
     })
   } finally {
     await app.close()

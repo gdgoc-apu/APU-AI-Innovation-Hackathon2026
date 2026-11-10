@@ -40,9 +40,11 @@ import {
   FinaliseWorker,
 } from '../src/submissions/finalise-queue'
 import {
-  type PortalWindow,
+  type PortalSettings,
+  type PortalSettingsInput,
   type Registrations,
   type ReviewEntry,
+  type ShortlistState,
 } from '../src/review/review'
 import {
   REVIEW_STORE,
@@ -63,7 +65,13 @@ import {
   type ParticipantsStore,
 } from '../src/review/participants-store'
 import { ROLES_STORE } from '../src/account/roles-store'
-import type { JudgeProject, JudgeReview, ReviewInput } from '../src/judge/judge'
+import {
+  rankTopFive,
+  type JudgeProject,
+  type JudgeReview,
+  type ReviewInput,
+  type TopFive,
+} from '../src/judge/judge'
 import {
   JUDGE_STORE,
   JudgeStoreError,
@@ -700,7 +708,13 @@ export class MemoryReviewStore implements ReviewStore {
   organiserIds = new Set<string>([USER_ID])
   entryRows: ReviewEntry[] = []
   registrationsData: Registrations = { teams: [], withoutTeam: [] }
-  windowData: PortalWindow = { submissionsOpen: true, deadline: null }
+  organizerData: PortalSettingsInput = {
+    submissionsOpen: true,
+    deadline: null,
+    autoShortlist: { enabled: true, threshold: 9 },
+  }
+  minimumScores = 2
+  shortlistRows = new Map<string, ShortlistState>()
 
   private assertOrganiser(userId: string): void {
     if (!this.organiserIds.has(userId))
@@ -721,7 +735,13 @@ export class MemoryReviewStore implements ReviewStore {
         filter.status === null || entry.submission.status === filter.status,
     )
     return {
-      entries: matching.slice(filter.offset, filter.offset + filter.limit),
+      entries: matching
+        .slice(filter.offset, filter.offset + filter.limit)
+        .map((entry) => ({
+          ...entry,
+          shortlist:
+            this.shortlistRows.get(entry.submission.id) ?? entry.shortlist,
+        })),
       total: matching.length,
     }
   }
@@ -731,19 +751,65 @@ export class MemoryReviewStore implements ReviewStore {
     return this.registrationsData
   }
 
-  async window(_token: string, userId: string): Promise<PortalWindow> {
+  async settings(_token: string, userId: string): Promise<PortalSettings> {
     this.assertOrganiser(userId)
-    return this.windowData
+    return this.servedSettings()
   }
 
-  async setWindow(
+  async setSettings(
     _token: string,
     userId: string,
-    window: PortalWindow,
-  ): Promise<PortalWindow> {
+    settings: PortalSettingsInput,
+  ): Promise<PortalSettings> {
     this.assertOrganiser(userId)
-    this.windowData = window
-    return window
+    this.organizerData = settings
+    return this.servedSettings()
+  }
+
+  async shortlist(
+    _token: string,
+    userId: string,
+    submissionId: string,
+  ): Promise<ShortlistState | null> {
+    this.assertOrganiser(userId)
+    if (!this.submittedEntry(submissionId)) return null
+    const existing = this.shortlistRows.get(submissionId)
+    if (existing) return existing
+    const added: ShortlistState = {
+      source: 'organiser',
+      at: new Date().toISOString(),
+    }
+    this.shortlistRows.set(submissionId, added)
+    return added
+  }
+
+  async removeShortlist(
+    _token: string,
+    userId: string,
+    submissionId: string,
+  ): Promise<boolean> {
+    this.assertOrganiser(userId)
+    if (!this.submittedEntry(submissionId)) return false
+    this.shortlistRows.delete(submissionId)
+    return true
+  }
+
+  private submittedEntry(submissionId: string): boolean {
+    return this.entryRows.some(
+      (row) =>
+        row.submission.id === submissionId &&
+        row.submission.status === 'submitted',
+    )
+  }
+
+  private servedSettings(): PortalSettings {
+    return {
+      ...this.organizerData,
+      autoShortlist: {
+        ...this.organizerData.autoShortlist,
+        minimumScores: this.minimumScores,
+      },
+    }
   }
 }
 
@@ -762,8 +828,16 @@ export class MemoryJudgeStore implements JudgeStore {
       )
   }
 
-  async projects(_token: string, userId: string): Promise<JudgeProject[]> {
-    this.assertJudge(userId)
+  private assertCommenter(userId: string): void {
+    if (!this.judgeIds.has(userId) && !this.organiserIds.has(userId))
+      throw new JudgeStoreError(
+        'not_allowed',
+        'Only judges and organisers can review an entry.',
+      )
+  }
+
+  /** Every stored entry with the caller's own review attached, in the order it serves. */
+  private withMyReview(userId: string): JudgeProject[] {
     return this.projectRows.map((project) => ({
       ...project,
       myReview:
@@ -773,6 +847,18 @@ export class MemoryJudgeStore implements JudgeStore {
             review.authorId === userId,
         ) ?? null,
     }))
+  }
+
+  async projects(_token: string, userId: string): Promise<JudgeProject[]> {
+    this.assertJudge(userId)
+    return this.withMyReview(userId).filter(
+      (project) => project.shortlist !== null,
+    )
+  }
+
+  async topFive(_token: string, userId: string): Promise<TopFive> {
+    this.assertCommenter(userId)
+    return rankTopFive(this.withMyReview(userId))
   }
 
   async reviews(_token: string, userId: string): Promise<JudgeReview[]> {
@@ -786,11 +872,7 @@ export class MemoryJudgeStore implements JudgeStore {
     submissionId: string,
     input: ReviewInput,
   ): Promise<JudgeReview> {
-    if (!this.judgeIds.has(userId) && !this.organiserIds.has(userId))
-      throw new JudgeStoreError(
-        'not_allowed',
-        'Only judges and organisers can review an entry.',
-      )
+    this.assertCommenter(userId)
     const review: JudgeReview = {
       submissionId,
       authorId: userId,

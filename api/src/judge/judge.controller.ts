@@ -16,6 +16,14 @@ export class JudgeController {
     return this.judge.projects(token, user.id)
   }
 
+  @Get('top-five')
+  topFive(
+    @CurrentUser() user: AuthenticatedUser,
+    @AccessToken() token: string,
+  ) {
+    return this.judge.topFive(token, user.id)
+  }
+
   @Get('reviews')
   reviews(
     @CurrentUser() user: AuthenticatedUser,

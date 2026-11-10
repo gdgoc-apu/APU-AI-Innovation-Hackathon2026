@@ -35,6 +35,28 @@ function project(overrides: Partial<SubmissionFields> = {}): JudgeProject {
     teamName: 'Quiet Builders',
     trackId: 'campus',
     myReview: null,
+    shortlist: { source: 'auto', at: '2026-10-03T00:00:00.000Z' },
+    scores: {
+      staffScore: 9,
+      staffCount: 2,
+      judgeScore: 9,
+      judgeCount: 1,
+      organiserScore: 9,
+      organiserCount: 1,
+    },
+  }
+}
+
+/** A ranked entry as the schema would serve it: team name, means and a judge mark. */
+function ranked(
+  teamName: string,
+  id: string,
+  scores: Partial<JudgeProject['scores']> = {},
+): JudgeProject {
+  return {
+    ...project({ id, team_name: teamName }),
+    teamName,
+    scores: { ...project().scores, ...scores },
   }
 }
 
@@ -219,6 +241,174 @@ test('judges score submitted projects, participants cannot', async (t) => {
         assert.equal(organiser.body.length, 1)
       },
     )
+  } finally {
+    await app.close()
+  }
+})
+
+test('the queue is the shortlist, not every submission', async (t) => {
+  const judge = new MemoryJudgeStore()
+  judge.projectRows = [
+    project({ id: '11111111-1111-4111-8111-111111111111' }),
+    {
+      ...project({
+        id: '22222222-2222-4222-8222-222222222222',
+        team_name: 'Every Entry',
+      }),
+      shortlist: null,
+    },
+  ]
+  const app = await buildApp(
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    judge,
+  )
+  const server = app.getHttpServer()
+  const asJudge = { Authorization: `Bearer ${sessionToken(USER_ID)}` }
+  const asOrganiser = { Authorization: `Bearer ${sessionToken(OTHER_USER_ID)}` }
+
+  try {
+    await t.test('an unshortlisted entry is not in the queue', async () => {
+      const response = await request(server)
+        .get('/v1/judge/projects')
+        .set(asJudge)
+      assert.equal(response.status, 200)
+      assert.equal(response.body.length, 1)
+      assert.equal(response.body[0].teamName, 'Quiet Builders')
+      assert.deepEqual(response.body[0].shortlist, {
+        source: 'auto',
+        at: '2026-10-03T00:00:00.000Z',
+      })
+      assert.deepEqual(response.body[0].scores, {
+        staffScore: 9,
+        staffCount: 2,
+        judgeScore: 9,
+        judgeCount: 1,
+        organiserScore: 9,
+        organiserCount: 1,
+      })
+    })
+
+    await t.test('an empty shortlist is an empty queue', async () => {
+      judge.projectRows = judge.projectRows.map((entry) => ({
+        ...entry,
+        shortlist: null,
+      }))
+      const response = await request(server)
+        .get('/v1/judge/projects')
+        .set(asJudge)
+      assert.equal(response.status, 200)
+      assert.deepEqual(response.body, [])
+    })
+
+    await t.test('an organiser alone is still refused the queue', async () => {
+      judge.organiserIds.add(OTHER_USER_ID)
+      const response = await request(server)
+        .get('/v1/judge/projects')
+        .set(asOrganiser)
+      assert.equal(response.status, 403)
+      assert.equal(response.body.code, 'not_judge')
+      assert.equal(
+        response.body.message,
+        'Only judges can open the judging workspace.',
+      )
+    })
+  } finally {
+    await app.close()
+  }
+})
+
+test('the top five is the marked shortlist, capped and in served order', async (t) => {
+  const judge = new MemoryJudgeStore()
+  judge.projectRows = [
+    ranked('Second Best', '22222222-2222-4222-8222-222222222222', {
+      judgeScore: 8.5,
+    }),
+    ranked('Best', '33333333-3333-4333-8333-333333333333', {
+      judgeScore: 9.5,
+    }),
+    ranked('Tied On Everything', '44444444-4444-4444-8444-444444444444', {
+      judgeScore: 8.5,
+    }),
+    ranked('Fourth', '55555555-5555-4555-8555-555555555555', {
+      judgeScore: 8,
+    }),
+    ranked('Fifth', '66666666-6666-4666-8666-666666666666', {
+      judgeScore: 7.5,
+    }),
+    ranked('Sixth', '77777777-7777-4777-8777-777777777777', {
+      judgeScore: 7,
+    }),
+    ranked('Organiser Favourite', '88888888-8888-4888-8888-888888888888', {
+      judgeScore: null,
+      judgeCount: 0,
+      organiserScore: 10,
+    }),
+  ]
+  const app = await buildApp(
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    judge,
+  )
+  const server = app.getHttpServer()
+  const asJudge = { Authorization: `Bearer ${sessionToken(USER_ID)}` }
+  const asOther = { Authorization: `Bearer ${sessionToken(OTHER_USER_ID)}` }
+
+  try {
+    await t.test('a judge reads five entries and the counts', async () => {
+      const response = await request(server)
+        .get('/v1/judge/top-five')
+        .set(asJudge)
+      assert.equal(response.status, 200)
+      assert.equal(response.body.entries.length, 5)
+      assert.equal(response.body.shortlistedCount, 7)
+      assert.equal(response.body.markedCount, 6)
+      assert.deepEqual(
+        response.body.entries.map((entry: JudgeProject) => entry.teamName),
+        ['Second Best', 'Best', 'Tied On Everything', 'Fourth', 'Fifth'],
+        'the served order is kept, not sorted again',
+      )
+      assert.equal(response.body.entries[0].scores.judgeScore, 8.5)
+      assert.equal(
+        response.body.entries[0].submission.project_title,
+        'Let the queue breathe',
+      )
+    })
+
+    await t.test('an entry with no judge score is never ranked', async () => {
+      const response = await request(server)
+        .get('/v1/judge/top-five')
+        .set(asJudge)
+      const teams = response.body.entries.map(
+        (entry: JudgeProject) => entry.teamName,
+      )
+      assert.ok(!teams.includes('Organiser Favourite'))
+    })
+
+    await t.test('an organiser reads the same five', async () => {
+      judge.organiserIds.add(OTHER_USER_ID)
+      const response = await request(server)
+        .get('/v1/judge/top-five')
+        .set(asOther)
+      assert.equal(response.status, 200)
+      assert.equal(response.body.entries.length, 5)
+      assert.equal(response.body.markedCount, 6)
+    })
+
+    await t.test('a participant is refused the ranked read', async () => {
+      judge.organiserIds.delete(OTHER_USER_ID)
+      const response = await request(server)
+        .get('/v1/judge/top-five')
+        .set(asOther)
+      assert.equal(response.status, 403)
+      assert.equal(response.body.code, 'not_allowed')
+    })
   } finally {
     await app.close()
   }
