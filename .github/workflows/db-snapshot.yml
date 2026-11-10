@@ -1,0 +1,84 @@
+name: DB snapshot
+
+# Dumps the Supabase database to S3 under snapshots/ every 12 hours and keeps the newest 3.
+# Run it by hand (workflow_dispatch) for a snapshot right before an event or a migration.
+#
+# Needs:
+#   secrets.SUPABASE_DB_URL  Session pooler URI (aws-0-<region>.pooler.supabase.com:5432).
+#                            Not the direct db.<ref>.supabase.co host: it is IPv6-only and runners are IPv4.
+#                            Not the transaction pooler (:6543): pg_dump needs a session.
+#   secrets.AWS_ROLE_ARN     The GitHub OIDC role; its policy must allow List/Put/Delete on snapshots/.
+#   vars.AWS_REGION
+#   vars.S3_BUCKET
+#
+# Restore into any Postgres:
+#   pg_restore --no-owner --no-privileges -d <target> <file>.dump
+
+on:
+  schedule:
+    - cron: '0 */12 * * *' # 00:00 and 12:00 UTC
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC token for the AWS role
+
+concurrency:
+  group: db-snapshot
+  cancel-in-progress: false
+
+env:
+  PREFIX: snapshots/
+  KEEP: 3
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # pg_dump must be at least the server's major version, so it runs from a current image
+      # instead of the runner's older client.
+      # Our schemas (public, portal_private) plus auth, so signed-up users survive a restore.
+      - name: Dump database
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL secret is not set"
+            exit 1
+          fi
+          docker run --rm -e DB_URL postgres:18-alpine \
+            sh -c 'pg_dump "$DB_URL" --format=custom --schema=public --schema=portal_private --schema=auth' \
+            > snapshot.dump
+
+      # Never upload (and so never rotate out a good copy for) an empty or unreadable dump.
+      - name: Verify dump
+        run: |
+          if [ ! -s snapshot.dump ]; then
+            echo "::error::pg_dump produced an empty file"
+            exit 1
+          fi
+          docker run --rm -v "$PWD:/work" postgres:18-alpine pg_restore --list /work/snapshot.dump > /dev/null
+          echo "Dump OK: $(du -h snapshot.dump | cut -f1)"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # Timestamped keys sort chronologically, which the rotation below relies on.
+      - name: Upload snapshot
+        run: |
+          KEY="${PREFIX}$(date -u +%Y-%m-%dT%H-%M-%SZ).dump"
+          aws s3 cp snapshot.dump "s3://${{ vars.S3_BUCKET }}/$KEY" --only-show-errors
+          echo "Uploaded s3://${{ vars.S3_BUCKET }}/$KEY"
+
+      # Runs only after a successful upload, so there are always KEEP good copies.
+      - name: Rotate old snapshots
+        run: |
+          KEYS=$(aws s3api list-objects-v2 --bucket "${{ vars.S3_BUCKET }}" --prefix "$PREFIX" \
+            --query 'Contents[].Key' --output text | tr '\t' '\n' | grep '\.dump$' | sort -r || true)
+          echo "$KEYS" | tail -n +$((KEEP + 1)) | while read -r OLD; do
+            [ -z "$OLD" ] && continue
+            aws s3 rm "s3://${{ vars.S3_BUCKET }}/$OLD" --only-show-errors
+            echo "Deleted $OLD"
+          done
