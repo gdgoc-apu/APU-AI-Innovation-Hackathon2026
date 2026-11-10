@@ -42,7 +42,7 @@ The app carries a copy of the judging contract (`src/lib/contract.ts` in that re
 
 Create a project in the organisation that will own the event. Use a nearby region appropriate to your participants. Keep backups and database access under an organiser-controlled account.
 
-Apply the schema files **once each, in this order**: `portal.sql` → `profiles.sql` → `teams.sql` → `admin.sql` → `judges.sql` → `s3-files.sql` → `score-precision.sql` → `upload-names.sql` → `institutions.sql` → `team-institution.sql` → `participant-email.sql` → `roster-filters.sql` → `roster-member-page.sql`. A project that already has the earlier captain-only team tables runs **`teams-upgrade.sql`** in the `teams.sql` slot instead — never both. The order is not cosmetic: later files add policies and replace guards created by earlier ones, and `s3-files.sql` must come last among the storage files because it removes the Storage policies that `teams.sql` and `judges.sql` create.
+Apply the schema files **once each, in this order**: `portal.sql` → `profiles.sql` → `teams.sql` → `admin.sql` → `judges.sql` → `s3-files.sql` → `score-precision.sql` → `upload-names.sql` → `institutions.sql` → `team-institution.sql` → `participant-email.sql` → `roster-filters.sql` → `roster-member-page.sql` → `shortlist.sql`. A project that already has the earlier captain-only team tables runs **`teams-upgrade.sql`** in the `teams.sql` slot instead — never both. The order is not cosmetic: later files add policies and replace guards created by earlier ones, and `s3-files.sql` must come last among the storage files because it removes the Storage policies that `teams.sql` and `judges.sql` create.
 
 For a **new, empty project**, review `supabase/schemas/portal.sql` and apply it once in the project's SQL editor. This is the desired schema/bootstrap source, not an idempotent migration. Do not paste it into an existing production database that already has these tables. For subsequent schema changes, use the Supabase CLI's current declarative-schema/migration workflow, review the generated SQL, and test before applying it.
 
@@ -90,6 +90,8 @@ Then run **`supabase/schemas/roster-filters.sql` once**, after `participant-emai
 
 Then run **`supabase/schemas/roster-member-page.sql` once**, after `roster-filters.sql`. It restates the same roster read with `p_member_offset` added, because a team is returned whole but the teamless group can be larger than one page. `p_member_limit` people are read from `p_member_offset` on, so a caller that wants the whole group pages it instead of taking its first 25. The file drops the ten-argument function, so a missed apply is callers failing to resolve rather than quietly getting page one forever. Nothing changes for a caller that leaves the offset out: it is 0 by default.
 
+Last, run **`supabase/schemas/shortlist.sql` once**. It adds the judging shortlist (`submission_shortlist`), the two auto-shortlist settings on `portal_settings`, the one function that defines an entry's staff, judge and organiser score, the triggers that keep the automatic rows in line with the rule, and the ranked read the staff app renders as the Top 5. Organisers shortlist by hand; judges read the shortlist and may not write it; participants read nothing from it. The scores it defines are the points an entry has collected divided by the staff who could score it: every judge for the judge score, every organiser for the organiser score, and every distinct staff account for the staff score. A review not yet written therefore counts as zero, and an entry reaches 10 only when every staff member scores it 10. It depends on `judges.sql` for the comment table and `score-precision.sql` for a two-decimal score, so it must come after both.
+
 ### Enable judging comments
 
 After `teams.sql`, review and run **`supabase/schemas/judges.sql` once**. Then provision each judge by inserting their Auth user UUID:
@@ -106,7 +108,7 @@ Finally, review and run **`supabase/schemas/s3-files.sql` once**. It drops every
 
 It cannot delete the buckets: Supabase refuses direct deletes from `storage.objects` and `storage.buckets` (`42501 Direct deletion from storage tables is not allowed`), so empty and delete both buckets in the dashboard under Storage. Do this as part of the switch — while the buckets still hold files, every `deck_path` and `resume_path` in the database points at a file the portal can no longer reach, so re-upload anything worth keeping first.
 
-Then run **`supabase/schemas/score-precision.sql` once**, last of all. It widens `submission_comments.score` from a whole number to two decimals, keeping the existing 1–10 check in force. Running it after `judges.sql` matters because that file creates the column.
+Then run **`supabase/schemas/score-precision.sql` once**, after `judges.sql`. It widens `submission_comments.score` from a whole number to two decimals, keeping the existing 1–10 check in force. Running it after `judges.sql` matters because that file creates the column.
 
 Then run **`supabase/schemas/upload-names.sql` once**. Uploads keep the file's own name inside the object key, so `deck_path` and `resume_path` may carry a readable tail after the identifier; this file widens both checks to allow it. Keys stored before it stay valid, and `uploads/info` reports no name for them.
 

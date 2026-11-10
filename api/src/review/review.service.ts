@@ -3,6 +3,7 @@ import {
   HttpException,
   Inject,
   Injectable,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common'
 import {
@@ -21,6 +22,7 @@ import {
   type ParticipantsFailureKind,
   type TeamFields,
 } from './participants'
+import { shortlistRules, type PortalSettingsInput } from './review'
 import {
   PARTICIPANTS_STORE,
   type ParticipantsStore,
@@ -67,27 +69,28 @@ export class ReviewService {
     return this.guard(() => this.store.registrations(token, userId))
   }
 
-  async window(token: string, userId: string) {
-    return this.guard(() => this.store.window(token, userId))
+  async settings(token: string, userId: string) {
+    return this.guard(() => this.store.settings(token, userId))
   }
 
-  async setWindow(token: string, userId: string, body: unknown) {
-    const value = asObject(body)
-    if (typeof value.submissionsOpen !== 'boolean')
-      throw new UnprocessableEntityException({
-        code: 'invalid_window',
-        message: 'Say whether submissions are open.',
-      })
-    const submissionsOpen = value.submissionsOpen === true
-    const deadline = readDeadline(value.deadline)
-    if (deadline === undefined)
-      throw new UnprocessableEntityException({
-        code: 'invalid_window',
-        message: 'The deadline must be a date and time, or empty.',
-      })
-    return this.guard(() =>
-      this.store.setWindow(token, userId, { submissionsOpen, deadline }),
+  async setSettings(token: string, userId: string, body: unknown) {
+    const settings = readSettings(body)
+    return this.guard(() => this.store.setSettings(token, userId, settings))
+  }
+
+  async shortlist(token: string, userId: string, submissionId: string) {
+    const state = await this.guard(() =>
+      this.store.shortlist(token, userId, readSubmissionId(submissionId)),
     )
+    if (state === null) throw entryNotFound()
+    return state
+  }
+
+  async removeShortlist(token: string, userId: string, submissionId: string) {
+    const removed = await this.guard(() =>
+      this.store.removeShortlist(token, userId, readSubmissionId(submissionId)),
+    )
+    if (!removed) throw entryNotFound()
   }
 
   async roster(token: string, userId: string, query: Record<string, unknown>) {
@@ -298,6 +301,72 @@ function readDeadline(value: unknown): string | null | undefined {
   const stamp = new Date(value)
   if (Number.isNaN(stamp.getTime())) return undefined
   return stamp.toISOString()
+}
+
+/** A threshold the settings column accepts: 1 to 10 in steps of a hundredth. */
+function readThreshold(value: unknown): number | null {
+  const { min, max, decimals } = shortlistRules.threshold
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  if (value < min || value > max) return null
+  if (Number(value.toFixed(decimals)) !== value) return null
+  return value
+}
+
+/** The id shape the submissions table accepts; anything else cannot name a submitted entry. */
+const SUBMISSION_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function entryNotFound(): NotFoundException {
+  return new NotFoundException({
+    code: 'entry_not_found',
+    message: 'That entry is not a submitted entry.',
+  })
+}
+
+function readSubmissionId(value: string): string {
+  if (!SUBMISSION_ID.test(value)) throw entryNotFound()
+  return value
+}
+
+/** Refuses one bad field of the settings form, in the shape that form already displays. */
+function invalidSettings(problem: FieldProblem): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: 'invalid_settings',
+    message: problem.message,
+    problems: [problem],
+  })
+}
+
+function readSettings(body: unknown): PortalSettingsInput {
+  const value = asObject(body)
+  if (typeof value.submissionsOpen !== 'boolean')
+    throw invalidSettings({
+      field: 'submissionsOpen',
+      message: 'Say whether submissions are open.',
+    })
+  const deadline = readDeadline(value.deadline)
+  if (deadline === undefined)
+    throw invalidSettings({
+      field: 'deadline',
+      message: 'The deadline must be a date and time, or empty.',
+    })
+  const rule = asObject(value.autoShortlist)
+  const threshold = readThreshold(rule.threshold)
+  if (threshold === null)
+    throw invalidSettings({
+      field: 'autoShortlist.threshold',
+      message: `The shortlist threshold must be a number from ${shortlistRules.threshold.min} to ${shortlistRules.threshold.max}, in steps of ${(1 / 10 ** shortlistRules.threshold.decimals).toFixed(shortlistRules.threshold.decimals)}.`,
+    })
+  if (typeof rule.enabled !== 'boolean')
+    throw invalidSettings({
+      field: 'autoShortlist.enabled',
+      message: 'Say whether a high score shortlists an entry automatically.',
+    })
+  return {
+    submissionsOpen: value.submissionsOpen,
+    deadline,
+    autoShortlist: { enabled: rule.enabled, threshold },
+  }
 }
 
 const REFUSAL_STATUS: Record<ParticipantsFailureKind, number> = {

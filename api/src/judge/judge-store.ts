@@ -1,7 +1,28 @@
 import { Inject, Injectable } from '@nestjs/common'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { SubmissionFields } from '../../../shared/portal/field-rules'
 import { API_CONFIG, type ApiConfig } from '../config'
+import type {
+  ServedScores,
+  ShortlistSource,
+  ShortlistState,
+} from '../review/review'
+import {
+  bySubmission,
+  entryScores,
+  shortlistRows,
+  toScores,
+  toShortlist,
+  type ScoreRow,
+} from '../review/served-scores'
 import { callerClient, isJudge, isOrganiser } from '../supabase/caller'
-import type { JudgeProject, JudgeReview, ReviewInput } from './judge'
+import {
+  rankTopFive,
+  type JudgeProject,
+  type JudgeReview,
+  type ReviewInput,
+  type TopFive,
+} from './judge'
 
 export const JUDGE_STORE = Symbol('JUDGE_STORE')
 
@@ -18,6 +39,7 @@ export class JudgeStoreError extends Error {
 
 export interface JudgeStore {
   projects(token: string, userId: string): Promise<JudgeProject[]>
+  topFive(token: string, userId: string): Promise<TopFive>
   reviews(token: string, userId: string): Promise<JudgeReview[]>
   save(
     token: string,
@@ -28,6 +50,19 @@ export interface JudgeStore {
   /** The leader of the caller's own team, so a judge cannot score their own entry. */
   ownTeamLeader(token: string, userId: string): Promise<string | null>
   owner(token: string, submissionId: string): Promise<string | null>
+}
+
+/** A row of the schema's ranked shortlist read: one entry's scores plus how it was shortlisted. */
+type RankedRow = ScoreRow & {
+  shortlist_source: ShortlistSource
+  shortlisted_at: string
+}
+
+/** An entry that still needs its own review, its team's track and its submission attached. */
+type ServedEntry = {
+  submission: SubmissionFields
+  shortlist: ShortlistState | null
+  scores: ServedScores
 }
 
 type CommentRow = {
@@ -44,28 +79,123 @@ export class SupabaseJudgeStore implements JudgeStore {
 
   async projects(token: string, userId: string): Promise<JudgeProject[]> {
     const client = await this.judgeClient(token, userId)
-    const [entries, comments] = await Promise.all([
-      client
-        .from('submissions')
-        .select('*')
-        .eq('status', 'submitted')
-        .order('submitted_at', { ascending: false }),
-      client.from('submission_comments').select('*').eq('author_id', userId),
-    ])
-    for (const result of [entries, comments])
-      if (result.error !== null)
-        throw new JudgeStoreError('unavailable', result.error.message)
+    const outage = this.outage()
+    const listed = bySubmission(await shortlistRows(client, outage))
+    if (listed.size === 0) return []
 
-    const submissions = (entries.data ?? []) as JudgeProject['submission'][]
-    const leaderIds = [...new Set(submissions.map((row) => row.owner_id))]
-    const teams = leaderIds.length
-      ? await client
-          .from('portal_teams')
-          .select('leader_id, name, track_id')
-          .in('leader_id', leaderIds)
-      : { data: [], error: null }
-    if ('error' in teams && teams.error !== null)
-      throw new JudgeStoreError('unavailable', teams.error.message)
+    const entries = await client
+      .from('submissions')
+      .select('*')
+      .eq('status', 'submitted')
+      .order('submitted_at', { ascending: false })
+    if (entries.error !== null) throw outage(entries.error.message)
+    const submissions = ((entries.data ?? []) as SubmissionFields[]).filter(
+      (row) => listed.has(row.id),
+    )
+    const served = bySubmission(
+      await entryScores(
+        client,
+        submissions.map((row) => row.id),
+        outage,
+      ),
+    )
+
+    return this.hydrate(
+      client,
+      userId,
+      outage,
+      submissions.map((submission) => ({
+        submission,
+        shortlist: toShortlist(listed.get(submission.id) ?? null),
+        scores: toScores(served.get(submission.id)),
+      })),
+    )
+  }
+
+  async topFive(token: string, userId: string): Promise<TopFive> {
+    const client = await this.commenterClient(token, userId)
+    const outage = this.outage()
+    const ranked = await client.rpc('portal_shortlist_ranked')
+    if (ranked.error !== null) throw outage(ranked.error.message)
+
+    const trimmed = rankTopFive(
+      ((ranked.data ?? []) as RankedRow[]).map((row) => ({
+        submissionId: row.submission_id,
+        shortlist: { source: row.shortlist_source, at: row.shortlisted_at },
+        scores: toScores(row),
+      })),
+    )
+    if (trimmed.entries.length === 0)
+      return {
+        entries: [],
+        shortlistedCount: trimmed.shortlistedCount,
+        markedCount: trimmed.markedCount,
+      }
+
+    const found = await client
+      .from('submissions')
+      .select('*')
+      .in(
+        'id',
+        trimmed.entries.map((row) => row.submissionId),
+      )
+      .eq('status', 'submitted')
+    if (found.error !== null) throw outage(found.error.message)
+    const byId = new Map(
+      ((found.data ?? []) as SubmissionFields[]).map((row) => [row.id, row]),
+    )
+
+    const entries = await this.hydrate(
+      client,
+      userId,
+      outage,
+      trimmed.entries.flatMap((row) => {
+        const submission = byId.get(row.submissionId)
+        return submission === undefined
+          ? []
+          : [{ submission, shortlist: row.shortlist, scores: row.scores }]
+      }),
+    )
+    return {
+      entries,
+      shortlistedCount: trimmed.shortlistedCount,
+      markedCount: trimmed.markedCount,
+    }
+  }
+
+  /**
+   * Fills each entry in with its team's name and track and the caller's own review, keeping the
+   * order given.
+   */
+  private async hydrate(
+    client: SupabaseClient,
+    userId: string,
+    outage: (message: string) => Error,
+    rows: ServedEntry[],
+  ): Promise<JudgeProject[]> {
+    const leaderIds = [...new Set(rows.map((row) => row.submission.owner_id))]
+    const [teams, comments] = await Promise.all([
+      leaderIds.length
+        ? client
+            .from('portal_teams')
+            .select('leader_id, name, track_id')
+            .in('leader_id', leaderIds)
+        : Promise.resolve({ data: [], error: null }),
+      rows.length
+        ? client
+            .from('submission_comments')
+            .select('*')
+            .eq('author_id', userId)
+            .in(
+              'submission_id',
+              rows.map((row) => row.submission.id),
+            )
+        : Promise.resolve({ data: [], error: null }),
+    ])
+    for (const result of [teams, comments])
+      if ('error' in result && result.error !== null)
+        throw outage(result.error.message)
+
     const teamRows = (teams.data ?? []) as {
       leader_id: string
       name: string
@@ -73,7 +203,7 @@ export class SupabaseJudgeStore implements JudgeStore {
     }[]
     const mine = (comments.data ?? []) as CommentRow[]
 
-    return submissions.map((submission) => {
+    return rows.map(({ submission, shortlist, scores }) => {
       const team = teamRows.find((row) => row.leader_id === submission.owner_id)
       const comment = mine.find((row) => row.submission_id === submission.id)
       return {
@@ -81,8 +211,14 @@ export class SupabaseJudgeStore implements JudgeStore {
         teamName: team?.name ?? submission.team_name,
         trackId: team?.track_id ?? '',
         myReview: comment ? toReview(comment) : null,
+        shortlist,
+        scores,
       }
     })
+  }
+
+  private outage() {
+    return (message: string) => new JudgeStoreError('unavailable', message)
   }
 
   async reviews(token: string, userId: string): Promise<JudgeReview[]> {

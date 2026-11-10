@@ -140,17 +140,39 @@ export class ReviewController {
     return this.review.removeTeamMember(token, user.id, teamId, participantId)
   }
 
-  @Get('window')
-  window(@CurrentUser() user: AuthenticatedUser, @AccessToken() token: string) {
-    return this.review.window(token, user.id)
+  @Get('settings')
+  settings(
+    @CurrentUser() user: AuthenticatedUser,
+    @AccessToken() token: string,
+  ) {
+    return this.review.settings(token, user.id)
   }
 
-  @Put('window')
-  setWindow(
+  @Put('settings')
+  setSettings(
     @Body() body: unknown,
     @CurrentUser() user: AuthenticatedUser,
     @AccessToken() token: string,
   ) {
-    return this.review.setWindow(token, user.id, body)
+    return this.review.setSettings(token, user.id, body)
+  }
+
+  @Put('shortlist/:submissionId')
+  shortlist(
+    @Param('submissionId') submissionId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @AccessToken() token: string,
+  ) {
+    return this.review.shortlist(token, user.id, submissionId)
+  }
+
+  @Delete('shortlist/:submissionId')
+  @HttpCode(204)
+  async removeShortlist(
+    @Param('submissionId') submissionId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @AccessToken() token: string,
+  ) {
+    await this.review.removeShortlist(token, user.id, submissionId)
   }
 }

@@ -18,6 +18,10 @@ export class JudgeService {
     return this.guard(() => this.store.projects(token, userId))
   }
 
+  async topFive(token: string, userId: string) {
+    return this.guard(() => this.store.topFive(token, userId))
+  }
+
   async reviews(token: string, userId: string) {
     return this.guard(() => this.store.reviews(token, userId))
   }

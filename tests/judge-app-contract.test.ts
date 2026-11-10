@@ -20,6 +20,7 @@ const missing = [
 type Contract = {
   JUDGE_ROUTES: {
     projects: string
+    topFive: string
     reviews: string
     review: (id: string) => string
     download: string
@@ -36,7 +37,7 @@ type Contract = {
   REVIEW_ROUTES: {
     entries: string
     registrations: string
-    window: string
+    settings: string
     participants: string
     participant: (id: string) => string
     teams: string
@@ -44,7 +45,15 @@ type Contract = {
     teamLeader: (id: string) => string
     teamEntry: (id: string) => string
     teamMember: (teamId: string, userId: string) => string
+    shortlist: (id: string) => string
   }
+  SHORTLIST_LIMITS: {
+    thresholdMin: number
+    thresholdMax: number
+    thresholdDecimals: number
+    minimumScores: number
+  }
+  TOP_FIVE: number
 }
 
 async function contract(): Promise<Contract> {
@@ -65,6 +74,7 @@ test('the judge app calls routes the API actually serves', async (t) => {
 
   for (const [method, path] of [
     ['Get', 'projects'],
+    ['Get', 'top-five'],
     ['Get', 'reviews'],
     ['Put', 'reviews/:submissionId'],
   ] as const)
@@ -77,6 +87,11 @@ test('the judge app calls routes the API actually serves', async (t) => {
     JUDGE_ROUTES.projects,
     `${base}/projects`,
     `the judge app asks for ${JUDGE_ROUTES.projects} but the API serves ${base}/projects`,
+  )
+  assert.equal(
+    JUDGE_ROUTES.topFive,
+    `${base}/top-five`,
+    `the judge app asks for ${JUDGE_ROUTES.topFive} but the API serves ${base}/top-five`,
   )
   assert.equal(
     JUDGE_ROUTES.reviews,
@@ -184,8 +199,10 @@ test('the staff app calls the review and role routes the API serves', async (t) 
     ['Delete', 'teams/:teamId/entry'],
     ['Put', 'teams/:teamId/members/:userId'],
     ['Delete', 'teams/:teamId/members/:userId'],
-    ['Get', 'window'],
-    ['Put', 'window'],
+    ['Get', 'settings'],
+    ['Put', 'settings'],
+    ['Put', 'shortlist/:submissionId'],
+    ['Delete', 'shortlist/:submissionId'],
   ] as const)
     assert.ok(
       controller.includes(`@${method}('${path}')`),
@@ -203,9 +220,14 @@ test('the staff app calls the review and role routes the API serves', async (t) 
     `the staff app asks for ${REVIEW_ROUTES.registrations} but the API serves ${base}/registrations`,
   )
   assert.equal(
-    REVIEW_ROUTES.window,
-    `${base}/window`,
-    `the staff app asks for ${REVIEW_ROUTES.window} but the API serves ${base}/window`,
+    REVIEW_ROUTES.settings,
+    `${base}/settings`,
+    `the staff app asks for ${REVIEW_ROUTES.settings} but the API serves ${base}/settings`,
+  )
+  assert.equal(
+    REVIEW_ROUTES.shortlist('entry-1'),
+    `${base}/shortlist/entry-1`,
+    'the staff app builds a different shortlist path than the API serves',
   )
   assert.equal(
     REVIEW_ROUTES.participants,
@@ -390,4 +412,52 @@ test('the staff app names the challenges the portal defines', async (t) => {
       `the portal renamed the ${statement.id} challenge, so the staff app shows a stale title`,
     )
   }
+})
+
+test('the judge app holds the shortlist bounds the API and the schema hold', async (t) => {
+  if (!existsSync(contractFile)) return t.skip(missing[0])
+  const { SHORTLIST_LIMITS, TOP_FIVE } = await contract()
+
+  const api = read('api/src/review/review.ts')
+  const rule = /threshold: \{ min: (\d+), max: (\d+), decimals: (\d+) \}/.exec(
+    api,
+  )
+  assert.ok(
+    rule,
+    'api/src/review/review.ts no longer declares the auto-shortlist threshold bounds',
+  )
+
+  assert.deepEqual(
+    [
+      String(SHORTLIST_LIMITS.thresholdMin),
+      String(SHORTLIST_LIMITS.thresholdMax),
+      String(SHORTLIST_LIMITS.thresholdDecimals),
+    ],
+    [rule[1], rule[2], rule[3]],
+    `the staff app allows a ${SHORTLIST_LIMITS.thresholdMin}-${SHORTLIST_LIMITS.thresholdMax} threshold with ${SHORTLIST_LIMITS.thresholdDecimals} decimals, but the API allows ${rule[1]}-${rule[2]} with ${rule[3]}`,
+  )
+
+  const schema = read('supabase/schemas/shortlist.sql')
+  const minimum =
+    /portal_shortlist_min_scores\(\) returns integer[\s\S]*?select (\d+)/.exec(
+      schema,
+    )
+  assert.ok(
+    minimum,
+    'shortlist.sql no longer serves the score minimum the rule needs',
+  )
+  assert.equal(
+    String(SHORTLIST_LIMITS.minimumScores),
+    minimum[1],
+    `the staff app says a mean needs ${SHORTLIST_LIMITS.minimumScores} scores but the schema serves ${minimum[1]}`,
+  )
+
+  const judge = read('api/src/judge/judge.ts')
+  const cap = /TOP_FIVE = (\d+)/.exec(judge)
+  assert.ok(cap, 'api/src/judge/judge.ts no longer caps a top five')
+  assert.equal(
+    String(TOP_FIVE),
+    cap[1],
+    `the staff app shows ${TOP_FIVE} ranked entries but the API shows ${cap[1]}`,
+  )
 })
