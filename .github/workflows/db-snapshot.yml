@@ -4,10 +4,13 @@ name: DB snapshot
 # Run it by hand (workflow_dispatch) for a snapshot right before an event or a migration.
 #
 # Needs:
-#   secrets.SUPABASE_DB_URL  Session pooler URI (aws-0-<region>.pooler.supabase.com:5432).
-#                            Not the direct db.<ref>.supabase.co host: it is IPv6-only and runners are IPv4.
-#                            Not the transaction pooler (:6543): pg_dump needs a session.
-#   secrets.AWS_ROLE_ARN     The GitHub OIDC role; its policy must allow List/Put/Delete on snapshots/.
+#   vars.SUPABASE_DB_HOST         Session pooler host (aws-0-<region>.pooler.supabase.com), port 5432.
+#                                 Not the direct db.<ref>.supabase.co host: it is IPv6-only and runners are IPv4.
+#                                 Not the transaction pooler (:6543): pg_dump needs a session.
+#   vars.SUPABASE_DB_USER         postgres.<project-ref> (the pooler needs the ref in the username).
+#   secrets.SUPABASE_DB_PASSWORD  The raw database password. It is passed as PGPASSWORD, not inside a URI,
+#                                 so special characters need no encoding and a bad value never lands in the log.
+#   secrets.AWS_ROLE_ARN          The GitHub OIDC role; its policy must allow List/Put/Delete on snapshots/.
 #   vars.AWS_REGION
 #   vars.S3_BUCKET
 #
@@ -39,15 +42,24 @@ jobs:
       # instead of the runner's older client.
       # Our schemas (public, portal_private) plus auth, so signed-up users survive a restore.
       - name: Dump database
+        # libpq reads these PG* variables directly, so no connection URI is ever built.
         env:
-          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGHOST: ${{ vars.SUPABASE_DB_HOST }}
+          PGPORT: 5432
+          PGUSER: ${{ vars.SUPABASE_DB_USER }}
+          PGDATABASE: postgres
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
-          if [ -z "$DB_URL" ]; then
-            echo "::error::SUPABASE_DB_URL secret is not set"
+          missing=""
+          [ -z "$PGHOST" ] && missing="$missing vars.SUPABASE_DB_HOST"
+          [ -z "$PGUSER" ] && missing="$missing vars.SUPABASE_DB_USER"
+          [ -z "$PGPASSWORD" ] && missing="$missing secrets.SUPABASE_DB_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Not set:$missing"
             exit 1
           fi
-          docker run --rm -e DB_URL postgres:18-alpine \
-            sh -c 'pg_dump "$DB_URL" --format=custom --schema=public --schema=portal_private --schema=auth' \
+          docker run --rm -e PGHOST -e PGPORT -e PGUSER -e PGDATABASE -e PGPASSWORD postgres:18-alpine \
+            pg_dump --format=custom --schema=public --schema=portal_private --schema=auth \
             > snapshot.dump
 
       # Never upload (and so never rotate out a good copy for) an empty or unreadable dump.
