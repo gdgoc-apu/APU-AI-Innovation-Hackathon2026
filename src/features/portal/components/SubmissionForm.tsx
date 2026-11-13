@@ -397,8 +397,7 @@ export function SubmissionForm({
               id="website-help"
               className="mt-2 block text-xs font-normal text-ink/65"
             >
-              Use an HTTPS link where judges can try your live project. You can
-              leave this empty while drafting; it is required to submit.
+              Use an HTTPS link where judges can try your live project.
             </span>
           </div>
           <label className="block text-sm font-medium" htmlFor="demo">
