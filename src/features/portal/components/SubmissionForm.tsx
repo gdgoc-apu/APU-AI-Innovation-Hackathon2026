@@ -222,6 +222,13 @@ export function SubmissionForm({
           .length && !!draft.website_url,
     },
     {
+      label: 'Demo video link',
+      href: '#demo',
+      complete:
+        !validateDraft({ ...emptyDraft, demo_url: draft.demo_url }).length &&
+        !!draft.demo_url,
+    },
+    {
       label: 'Pitch deck attached',
       href: '#pitch-deck',
       complete: !!saved?.deck_path,
@@ -401,8 +408,7 @@ export function SubmissionForm({
             </span>
           </div>
           <label className="block text-sm font-medium" htmlFor="demo">
-            {videoLink.label}{' '}
-            <span className="font-normal text-ink/65">(optional)</span>
+            {videoLink.label}
             <input
               id="demo"
               type="url"

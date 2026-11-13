@@ -59,6 +59,12 @@ test('database ownership, organiser access, deadline, finalization, and storage 
         'utf8',
       ),
     )
+    await db.exec(
+      await readFile(
+        new URL('../supabase/schemas/demo-url-required.sql', import.meta.url),
+        'utf8',
+      ),
+    )
     await db.query('insert into public.portal_organizers values ($1)', [
       organizer,
     ])
@@ -253,6 +259,18 @@ test('database ownership, organiser access, deadline, finalization, and storage 
         await db.query(
           'update public.submissions set website_url = $1 where owner_id = $2',
           ['https://campus-ai.example.com', captainA],
+        )
+        // The demo video link is likewise required to submit.
+        await assert.rejects(
+          db.query(
+            "update public.submissions set status = 'submitted' where owner_id = $1",
+            [captainA],
+          ),
+          /demo video/,
+        )
+        await db.query(
+          'update public.submissions set demo_url = $1 where owner_id = $2',
+          ['https://youtu.be/dQw4w9WgXcQ', captainA],
         )
         const version = await db.query<{ version: number }>(
           'select version from public.submissions where owner_id = $1',

@@ -243,7 +243,7 @@ export const faqs: readonly FAQItem[] = [
     id: 'deliverables',
     question: 'What do I need to submit?',
     answer:
-      'The workspace requires a project title, a selected challenge, a summary of at least 50 characters, an HTTPS repository link, and a PDF pitch deck up to 10 MB. A demo link is optional. Only the team leader can edit and submit the final entry; final submission locks the project and PDF.',
+      'The workspace requires a project title, a selected challenge, a summary of at least 50 characters, an HTTPS repository link, a deployed website demo URL, a demo video link, and a PDF pitch deck up to 10 MB. Only the team leader can edit and submit the final entry; final submission locks the project and PDF.',
   },
   {
     id: 'judging',

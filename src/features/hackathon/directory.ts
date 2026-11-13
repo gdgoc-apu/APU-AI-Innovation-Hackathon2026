@@ -88,7 +88,7 @@ export const participationDetails = [
   {
     title: 'Submissions',
     description:
-      'Prepare a project title, challenge, summary of at least 50 characters, HTTPS repository link, and PDF pitch deck up to 10 MB. A demo link is optional. Save drafts in the team workspace, then review and confirm your final entry.',
+      'Prepare a project title, challenge, summary of at least 50 characters, HTTPS repository link, deployed website demo URL, demo video link, and PDF pitch deck up to 10 MB. Save drafts in the team workspace, then review and confirm your final entry.',
   },
   {
     title: 'Judging',

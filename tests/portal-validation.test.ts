@@ -30,7 +30,7 @@ test('the published submission milestone and Malaysia-time settings input agree'
 
 test('drafts can be incomplete but final entries require the project fields', () => {
   assert.deepEqual(validateDraft(emptyDraft), [])
-  assert.equal(validateDraft(emptyDraft, true).length, 6)
+  assert.equal(validateDraft(emptyDraft, true).length, 7)
   const complete = {
     ...emptyDraft,
     team_name: 'Team A',
@@ -40,10 +40,14 @@ test('drafts can be incomplete but final entries require the project fields', ()
       'A working prototype that helps students navigate their campus more easily.',
     repository_url: 'https://github.com/team/project',
     website_url: 'https://campus-ai.example.com',
+    demo_url: 'https://youtu.be/dQw4w9WgXcQ',
   }
   assert.deepEqual(validateDraft(complete, true), [])
   assert.deepEqual(validateDraft({ ...complete, website_url: '' }, true), [
     'Add your deployed website demo URL.',
+  ])
+  assert.deepEqual(validateDraft({ ...complete, demo_url: '' }, true), [
+    'Add your demo video link.',
   ])
 })
 test('a deployed website link may be empty in a draft but must be HTTPS', () => {

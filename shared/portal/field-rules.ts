@@ -466,6 +466,7 @@ export function validateSubmissionDraft(
       errors.push('Write a project summary of at least 50 characters.')
     if (!draft.repository_url) errors.push('Add your HTTPS repository link.')
     if (!draft.website_url) errors.push('Add your deployed website demo URL.')
+    if (!draft.demo_url) errors.push('Add your demo video link.')
   }
   return errors
 }
